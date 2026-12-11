@@ -389,6 +389,9 @@ function montarFechamento(ctx: Contexto): Fechamento {
 
 // -------------------------------------------------------------------- tela
 
+import { barraDeCaptura, desenharCaixa } from './painel-captura.ts';
+import { ETIQUETA_IDEIA, ETIQUETA_PROBLEMA } from '../nucleo/fluxo.ts';
+
 export const montar: MontarTela = (raiz, ctx) => {
   const topo = h('header', { class: 'hoje-topo' });
   const faixa = h('div', { class: 'hoje-faixa' });
@@ -397,6 +400,8 @@ export const montar: MontarTela = (raiz, ctx) => {
   const habitos = h('div');
   const agenda = h('div');
   const metas = h('div');
+  const ideias = h('div');
+  const problemas = h('div');
   const fechamento = montarFechamento(ctx);
 
   const redesenhar = (): void => {
@@ -407,12 +412,15 @@ export const montar: MontarTela = (raiz, ctx) => {
     desenharHabitos(habitos, ctx);
     desenharAgenda(agenda, ctx);
     desenharMetas(metas, ctx);
+    desenharCaixa(ideias, ctx, ETIQUETA_IDEIA);
+    desenharCaixa(problemas, ctx, ETIQUETA_PROBLEMA);
     fechamento.atualizar(ctx.hoje());
   };
 
   trocar(
     raiz,
     topo,
+    barraDeCaptura(ctx),
     faixa,
     h(
       'div',
@@ -427,6 +435,8 @@ export const montar: MontarTela = (raiz, ctx) => {
       h(
         'div',
         { class: 'hoje-coluna' },
+        cartao('Ideias', ideias, link('notas', 'Todas as notas')),
+        cartao('Problemas a resolver', problemas),
         cartao('Agenda de hoje', agenda),
         cartao('Metas da semana', metas, link('metas', 'Ver metas')),
         cartao('Fechamento do dia', fechamento.elemento),
