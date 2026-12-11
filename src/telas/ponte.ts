@@ -5,6 +5,7 @@
 import './ponte.css';
 import { lerBackupApp, gerarBackupApp, resumoApp, type EstadoApp } from '../nucleo/app-foco.ts';
 import { MENSAGEM_MOTIVO, gerarBackupSite, lerBackupSite } from '../nucleo/backup-site.ts';
+import { juntarNotasKeep, textoResumoKeep, type ArquivoKeep } from '../nucleo/importar-keep.ts';
 import { loja } from '../dados/loja.ts';
 import { armazenamentoPersistente } from '../dados/armazem.ts';
 import { areaTexto, aviso, botao, cabecalhoTela, cartao, confirmar } from '../ui/componentes.ts';
@@ -23,7 +24,7 @@ const ROTULOS_RESUMO: Record<string, string> = {
 };
 
 // Última mensagem de cada cartão. Fica fora do cartão porque importar redesenha a tela.
-const mensagens = { trazer: '', backup: '' };
+const mensagens = { trazer: '', backup: '', keep: '' };
 
 function textoResumo(estado: EstadoApp): string {
   return Object.entries(resumoApp(estado))
@@ -161,6 +162,58 @@ function cartaoBackup(ctx: Contexto): HTMLElement {
   );
 }
 
+function aplicarKeep(arquivos: ArquivoKeep[], ctx: Contexto, saida: HTMLElement): void {
+  const previa = juntarNotasKeep(loja.web().notas, arquivos, ctx.agora());
+  const resumo = textoResumoKeep(previa.resumo);
+  confirmar(`Importar do Keep: ${resumo}. Aplicar?`, 'Importar', () => {
+    const antes = loja.web();
+    const feito = juntarNotasKeep(antes.notas, arquivos, ctx.agora());
+    mensagens.keep = `Importado: ${textoResumoKeep(feito.resumo)}.`;
+    saida.textContent = mensagens.keep;
+    loja.mudarWeb((e) => ({ ...e, notas: juntarNotasKeep(e.notas, arquivos, ctx.agora()).notas }));
+    aviso('Notas do Keep importadas.', () => {
+      loja.substituirWeb(antes);
+    });
+  });
+}
+
+function cartaoKeep(ctx: Contexto): HTMLElement {
+  const saida = h('p', { class: 'ponte-resultado', attrs: { 'aria-live': 'polite' } }, mensagens.keep);
+  const arquivo = h('input', {
+    class: 'ponte-arquivo',
+    attrs: {
+      type: 'file',
+      accept: '.json,application/json',
+      multiple: '',
+      id: 'arquivos-keep',
+      'aria-label': 'Arquivos do Google Keep',
+    },
+  });
+  arquivo.addEventListener('change', () => {
+    const escolhidos = Array.from(arquivo.files ?? []);
+    if (escolhidos.length === 0) return;
+    void Promise.all(escolhidos.map(async (f) => ({ nome: f.name, conteudo: await f.text() }))).then((lidos) => {
+      aplicarKeep(lidos, ctx, saida);
+      arquivo.value = '';
+    });
+  });
+  return cartao(
+    'Importar do Google Keep',
+    h(
+      'p',
+      { class: 'secundario' },
+      'Em takeout.google.com, marque só o Keep e baixe. Extraia o .zip e escolha todos os arquivos .json da pasta Keep. Importar de novo atualiza as notas, não repete.',
+    ),
+    h(
+      'div',
+      { class: 'linha-acoes ponte-esquerda' },
+      h('label', { class: 'botao', attrs: { for: 'arquivos-keep' } }, 'Escolher arquivos .json'),
+      arquivo,
+    ),
+    saida,
+  );
+}
+
 function textoSincronia(): string {
   const s = situacaoDaSincronia();
   if (s.rodando) return 'Sincronizando…';
@@ -228,7 +281,15 @@ function cartaoSituacao(): HTMLElement {
 export const montar: MontarTela = (raiz, ctx) => {
   const corpo = h('div', { class: 'grade-2' });
   const desenhar = (): void => {
-    trocar(corpo, cartaoSincronia(desenhar), cartaoTrazer(ctx), cartaoLevar(), cartaoBackup(ctx), cartaoSituacao());
+    trocar(
+      corpo,
+      cartaoSincronia(desenhar),
+      cartaoTrazer(ctx),
+      cartaoLevar(),
+      cartaoBackup(ctx),
+      cartaoKeep(ctx),
+      cartaoSituacao(),
+    );
   };
   trocar(raiz, cabecalhoTela('Ponte com o app', 'O site e o app Foco conversam por aqui.'), corpo);
   desenhar();
