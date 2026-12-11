@@ -1,0 +1,154 @@
+/* Tela Hoje: painel geral. Só tokens do tema. */
+
+.hoje-topo {
+  margin-bottom: 16px;
+}
+
+.hoje-frase {
+  margin: 8px 0 0;
+  color: var(--texto-2);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.hoje-link {
+  color: var(--acento);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hoje-link:hover {
+  text-decoration: underline;
+}
+
+.hoje-faixa {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.hoje-numero {
+  display: grid;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.hoje-numero:hover {
+  border-color: var(--linha-forte);
+  background: var(--sup-2);
+}
+
+.hoje-grade {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+.hoje-coluna {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hoje-coluna > .cartao > .hoje-link {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+.hoje-topo-cartao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.hoje-topo-cartao .linha-texto {
+  flex: 1;
+}
+
+.hoje-agora {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+
+.hoje-adicionar {
+  margin-top: 10px;
+}
+
+.hoje-habito {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hoje-marca {
+  min-width: 52px;
+  padding: 4px 8px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-p);
+  color: var(--texto-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.hoje-marca.feito {
+  border-color: var(--ok);
+  background: var(--ok-fundo);
+  color: var(--ok);
+}
+
+.hoje-hora {
+  min-width: 44px;
+}
+
+.hoje-alarme {
+  margin: 10px 0 0;
+}
+
+.hoje-meta {
+  padding: 8px 0;
+}
+
+.hoje-meta.feita .linha-texto {
+  color: var(--texto-3);
+  text-decoration: line-through;
+}
+
+.hoje-fechamento {
+  display: grid;
+  gap: 10px;
+}
+
+.hoje-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 860px) {
+  .hoje-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hoje-faixa {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

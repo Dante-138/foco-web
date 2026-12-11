@@ -60,5 +60,9 @@ export async function gravar(chave: string, valor: unknown): Promise<void> {
     transacao.onerror = () => {
       rejeitar(transacao.error ?? new Error(`Falha ao gravar ${chave}`));
     };
+    // Cota cheia ou commit recusado abortam a transação sem passar por onerror.
+    transacao.onabort = () => {
+      rejeitar(transacao.error ?? new Error(`Gravação de ${chave} abortada`));
+    };
   });
 }

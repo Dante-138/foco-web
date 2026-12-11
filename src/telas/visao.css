@@ -1,0 +1,99 @@
+/* Tela Visão: leitura em destaque e edição em cartões. */
+
+.visao-leitura {
+  display: grid;
+  gap: 28px;
+}
+
+.visao-frase {
+  margin: 0;
+  padding: 8px 0 8px 24px;
+  border-left: 4px solid var(--acento);
+  font: 700 clamp(28px, 4.2vw, 46px) / 1.15 var(--fonte-titulo);
+  letter-spacing: -0.02em;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+.visao-direcao {
+  margin: 0;
+  max-width: 70ch;
+  font-size: clamp(17px, 1.6vw, 20px);
+  line-height: 1.6;
+  color: var(--texto-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.visao-grade {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+.visao-secao {
+  background: linear-gradient(160deg, var(--azul-escuro), var(--sup-1) 60%);
+}
+
+.visao-secao .cartao-titulo {
+  font-size: 18px;
+  color: var(--sobre-acento);
+}
+
+.visao-itens {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.visao-itens li::marker {
+  color: var(--acento);
+}
+
+.visao-itens li {
+  overflow-wrap: anywhere;
+}
+
+.visao-vazio-acoes {
+  justify-content: center;
+}
+
+.visao-edicao {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.visao-edita-topo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.visao-edita-topo .entrada {
+  font-weight: 650;
+}
+
+.visao-edita-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.visao-novo {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.visao-novo .botao {
+  flex: none;
+}
+
+.visao-simbolo {
+  font: 700 18px/1 var(--fonte);
+}

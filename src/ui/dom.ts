@@ -41,6 +41,13 @@ export function anexar(pai: Node, filhos: Filho[]): void {
   }
 }
 
+// Largura em % pelo CSSOM: a CSP (style-src 'self') bloqueia o atributo style no HTML, mas
+// não a propriedade definida por script.
+export function comLargura<T extends HTMLElement>(el: T, percentual: number): T {
+  el.style.width = `${String(Math.min(100, Math.max(0, percentual)))}%`;
+  return el;
+}
+
 export function trocar(pai: Element, ...filhos: (Filho | Filho[])[]): void {
   pai.replaceChildren();
   anexar(pai, filhos.flat());
@@ -59,6 +66,7 @@ const CAMINHOS: Record<string, string> = {
   foco: 'M12 8v5l2 2M9 2h6M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   visao: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   ponte: 'M3 16c3-6 15-6 18 0M3 16v3M21 16v3M8 12v7M16 12v7M3 19h18',
+  direcao: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5 13.4 13.4 8.5 15.5l2.1-4.9z',
   mais: 'M12 5v14M5 12h14',
   lixo: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   estrela: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',

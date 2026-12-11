@@ -1,0 +1,383 @@
+/* Tela Agenda: só tokens do tema (estilo.css). */
+
+.cor-padrao {
+  --c: var(--acento);
+}
+.cor-vermelho {
+  --c: var(--cor-vermelho);
+}
+.cor-laranja {
+  --c: var(--cor-laranja);
+}
+.cor-amarelo {
+  --c: var(--cor-amarelo);
+}
+.cor-verde {
+  --c: var(--cor-verde);
+}
+.cor-ciano {
+  --c: var(--cor-ciano);
+}
+.cor-azul {
+  --c: var(--cor-azul);
+}
+.cor-roxo {
+  --c: var(--cor-roxo);
+}
+.cor-rosa {
+  --c: var(--cor-rosa);
+}
+
+.ag-tarefa {
+  --c: var(--aviso);
+}
+.ag-rotina {
+  --c: var(--texto-2);
+}
+
+.ag-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.ag-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.ag-periodo {
+  flex: 1;
+  min-width: 180px;
+  font-size: 20px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+/* ---- itens (mês e semana) ---- */
+
+.ag-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 0;
+  border-left: 3px solid var(--c, var(--acento));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c, var(--acento)) 16%, transparent);
+  color: var(--texto);
+  font: 500 12px/1.3 var(--fonte);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ag-item:hover {
+  background: color-mix(in srgb, var(--c, var(--acento)) 28%, transparent);
+}
+
+.ag-tarefa,
+.ag-rotina {
+  border-left-style: dashed;
+}
+
+.ag-hora {
+  flex: none;
+  color: var(--texto-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-titulo {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-local {
+  display: block;
+  color: var(--texto-2);
+  font-size: 12px;
+}
+
+/* ---- mês ---- */
+
+.ag-mes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--sup-1);
+  overflow: hidden;
+}
+
+.ag-cabeca {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--linha);
+  color: var(--texto-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ag-celula {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 112px;
+  padding: 6px;
+  border-top: 1px solid var(--linha);
+  border-left: 1px solid var(--linha);
+  cursor: pointer;
+}
+
+.ag-celula:nth-child(7n + 8) {
+  border-left: 0;
+}
+
+.ag-celula:hover {
+  background: var(--sup-2);
+}
+
+.ag-celula.fora {
+  background: var(--fundo);
+  color: var(--texto-3);
+}
+
+.ag-celula.fora .ag-item {
+  opacity: 0.55;
+}
+
+.ag-num {
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 600 13px var(--fonte);
+  cursor: pointer;
+}
+
+.ag-celula.hoje .ag-num {
+  background: var(--acento);
+  color: var(--fundo);
+}
+
+.ag-mais {
+  align-self: flex-start;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--acento);
+  font: 600 12px var(--fonte);
+  cursor: pointer;
+}
+
+.ag-mais:hover {
+  background: var(--sup-3);
+}
+
+/* ---- semana ---- */
+
+.ag-semana {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ag-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 260px;
+  padding: 10px 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--sup-1);
+  cursor: pointer;
+}
+
+.ag-coluna:hover {
+  background: var(--sup-2);
+}
+
+.ag-coluna.hoje {
+  border-color: var(--acento);
+}
+
+.ag-coluna-topo {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 2px 6px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.ag-coluna-dia {
+  color: var(--texto-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ag-coluna-num {
+  font: 700 20px var(--fonte-titulo);
+}
+
+.ag-coluna.hoje .ag-coluna-num {
+  color: var(--acento);
+}
+
+.ag-coluna-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ag-coluna .ag-item {
+  flex-wrap: wrap;
+}
+
+.ag-coluna .ag-titulo {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ag-livre {
+  margin: 0;
+  color: var(--texto-3);
+  font-size: 12px;
+}
+
+/* ---- dia ---- */
+
+.ag-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ag-linha {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-left: 4px solid var(--c, var(--acento));
+  border-radius: var(--raio);
+  background: var(--sup-1);
+  color: var(--texto);
+  font: 15px/1.4 var(--fonte);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ag-linha:hover {
+  background: var(--sup-2);
+}
+
+.ag-linha-hora {
+  flex: none;
+  min-width: 110px;
+  color: var(--texto-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-linha-texto {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.ag-linha .ag-titulo {
+  font-weight: 600;
+  white-space: normal;
+}
+
+/* ---- folha ---- */
+
+.ag-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  cursor: pointer;
+}
+
+.ag-horas,
+.ag-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ag-horas[hidden] {
+  display: none;
+}
+
+.ag-cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ag-cor {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--c, var(--acento));
+  cursor: pointer;
+}
+
+.ag-cor[aria-checked='true'] {
+  border-color: var(--texto);
+  box-shadow: 0 0 0 2px var(--sup-2) inset;
+}
+
+.ag-erro {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--perigo);
+  font-size: 13px;
+}
+
+.ag-espaco {
+  flex: 1;
+}
+
+@media (max-width: 860px) {
+  .ag-semana {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ag-coluna {
+    min-height: 0;
+  }
+
+  .ag-celula {
+    min-height: 76px;
+    padding: 4px;
+  }
+
+  .ag-mes .ag-hora {
+    display: none;
+  }
+}
+
+/* Dias de outro mês: mais apagados, mas ainda legíveis (contraste AA). */
+.ag-celula.fora .ag-num {
+  background: transparent;
+  color: var(--texto-3);
+}

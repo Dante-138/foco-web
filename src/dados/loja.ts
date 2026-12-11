@@ -40,6 +40,10 @@ function agendarGravacao(chave: string): void {
   }, 300);
 }
 
+// Outras abas do site abertas no mesmo navegador: cada gravação avisa as outras, que
+// relêem a chave. Sem isso, a última aba a gravar apagaria o que a outra fez.
+const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('foco-web');
+
 export async function gravarPendentes(): Promise<void> {
   espera = null;
   const chaves = [...pendentes];
@@ -47,10 +51,24 @@ export async function gravarPendentes(): Promise<void> {
   for (const chave of chaves) {
     try {
       await gravar(chave, chave === CHAVE_APP ? app : web);
+      canal?.postMessage(chave);
     } catch (erro) {
+      // Continua pendente: a próxima mudança ou a saída da página tenta de novo.
+      pendentes.add(chave);
       aoFalhar(erro);
     }
   }
+}
+
+async function relerDeOutraAba(chave: unknown): Promise<void> {
+  // Mudança desta aba ainda não gravada vence: ela grava logo e avisa as outras.
+  if (typeof chave !== 'string' || pendentes.has(chave)) return;
+  const bruto = await ler(chave);
+  if (bruto === undefined) return;
+  if (chave === CHAVE_APP) app = sanearApp(bruto, gerarId).estado;
+  else if (chave === CHAVE_WEB) web = sanearWeb(bruto);
+  else return;
+  avisar();
 }
 
 export const loja = {
@@ -73,7 +91,7 @@ export const loja = {
     avisar();
   },
 
-  // Troca o estado inteiro (importar backup). Grava na hora.
+  // Troca o estado inteiro (importar backup). Grava logo depois, como toda mudança.
   substituirApp(estado: EstadoApp): void {
     app = estado;
     agendarGravacao(CHAVE_APP);
@@ -102,5 +120,8 @@ export async function carregar(): Promise<void> {
   const [brutoApp, brutoWeb] = await Promise.all([ler(CHAVE_APP), ler(CHAVE_WEB)]);
   if (brutoApp !== undefined) app = sanearApp(brutoApp, gerarId).estado;
   if (brutoWeb !== undefined) web = sanearWeb(brutoWeb);
+  canal?.addEventListener('message', (evento) => {
+    void relerDeOutraAba(evento.data);
+  });
   avisar();
 }

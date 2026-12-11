@@ -1,0 +1,380 @@
+/* Tela Notas. Só tokens do tema (estilo.css). Cada cor tinge o fundo do cartão:
+   color-mix entre a cor da nota e a superfície (padrão = a própria superfície). */
+
+.cor-padrao {
+  --nota-cor: var(--sup-1);
+}
+
+.cor-vermelho {
+  --nota-cor: var(--cor-vermelho);
+}
+
+.cor-laranja {
+  --nota-cor: var(--cor-laranja);
+}
+
+.cor-amarelo {
+  --nota-cor: var(--cor-amarelo);
+}
+
+.cor-verde {
+  --nota-cor: var(--cor-verde);
+}
+
+.cor-ciano {
+  --nota-cor: var(--cor-ciano);
+}
+
+.cor-azul {
+  --nota-cor: var(--cor-azul);
+}
+
+.cor-roxo {
+  --nota-cor: var(--cor-roxo);
+}
+
+.cor-rosa {
+  --nota-cor: var(--cor-rosa);
+}
+
+.nota-busca {
+  width: min(280px, 100%);
+}
+
+/* ------------------------------------------------------------ compositor */
+
+.nota-compositor {
+  max-width: 640px;
+  margin: 0 auto 20px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--sup-1);
+  box-shadow: var(--sombra);
+}
+
+.nota-compositor[hidden] {
+  display: none;
+}
+
+.nota-compositor-fechado {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.nota-compositor-entrada {
+  flex: 1;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 0;
+  background: transparent;
+  color: var(--texto-2);
+  font: 500 15px var(--fonte);
+  text-align: left;
+  cursor: text;
+}
+
+.nota-compositor > .linha-acoes {
+  margin: 0;
+  padding: 0 12px 12px;
+}
+
+/* ---------------------------------------------------------------- editor */
+
+.nota-editor {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--raio);
+  background: color-mix(in srgb, var(--nota-cor) 16%, var(--sup-1));
+}
+
+.nota-editor .entrada {
+  border-color: transparent;
+  background: transparent;
+}
+
+.nota-editor .entrada:focus {
+  border-color: var(--linha-forte);
+}
+
+.nota-titulo-campo {
+  font: 650 17px var(--fonte-titulo);
+}
+
+.nota-texto {
+  min-height: 120px;
+  field-sizing: content;
+  resize: none;
+}
+
+.nota-itens {
+  display: grid;
+  gap: 2px;
+}
+
+.nota-editor-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nota-paleta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nota-amostra {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--linha-forte);
+  border-radius: 50%;
+  background: var(--nota-cor);
+  cursor: pointer;
+}
+
+.nota-amostra.cor-padrao {
+  background: var(--sup-3);
+}
+
+.nota-amostra[aria-pressed='true'] {
+  border-color: var(--texto);
+}
+
+.nota-etiquetas-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.nota-etiqueta-campo {
+  width: 170px;
+  min-height: 30px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+.nota-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--texto) 12%, transparent);
+  color: var(--texto-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nota-etiqueta .botao-icone {
+  width: 20px;
+  height: 20px;
+  margin-right: -6px;
+}
+
+.nota-etiqueta .icone {
+  width: 12px;
+  height: 12px;
+}
+
+.nota-folha-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* ------------------------------------------------------- itens (editor e cartão) */
+
+.nota-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  list-style: none;
+}
+
+.nota-item-texto {
+  flex: 1;
+}
+
+.nota-item.feito .nota-item-texto,
+.nota-item.feito .nota-item-rotulo {
+  color: var(--texto-3);
+  text-decoration: line-through;
+}
+
+.nota-item-novo {
+  color: var(--texto-3);
+}
+
+/* ---------------------------------------------------------------- filtros */
+
+.nota-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.nota-filtros:empty {
+  display: none;
+}
+
+.nota-filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  background: var(--sup-1);
+  color: var(--texto-2);
+  font: 600 13px var(--fonte);
+  cursor: pointer;
+}
+
+.nota-filtro:hover {
+  background: var(--sup-3);
+}
+
+.nota-filtro.ativo {
+  border-color: var(--azul-claro);
+  background: var(--azul);
+  color: var(--sobre-acento);
+}
+
+.nota-filtro-conta {
+  color: var(--texto-3);
+  font-size: 12px;
+}
+
+.nota-filtro.ativo .nota-filtro-conta {
+  color: var(--sobre-acento);
+}
+
+/* ------------------------------------------------------------------ mural */
+
+.nota-secao + .nota-secao {
+  margin-top: 28px;
+}
+
+.nota-secao-titulo {
+  margin-bottom: 10px;
+  color: var(--texto-3);
+  font: 600 12px var(--fonte);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nota-mural {
+  columns: 240px;
+  column-gap: 14px;
+}
+
+.nota-cartao {
+  position: relative;
+  display: block;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  break-inside: avoid;
+  border: 1px solid color-mix(in srgb, var(--nota-cor) 38%, var(--linha));
+  border-radius: var(--raio);
+  background: color-mix(in srgb, var(--nota-cor) 16%, var(--sup-1));
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.nota-cartao:hover {
+  border-color: color-mix(in srgb, var(--nota-cor) 60%, var(--linha-forte));
+  box-shadow: var(--sombra);
+}
+
+.nota-cartao-titulo {
+  padding-right: 28px;
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.nota-cartao-texto {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--texto);
+  white-space: pre-wrap;
+  -webkit-line-clamp: 12;
+  -webkit-box-orient: vertical;
+}
+
+.nota-cartao-itens {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+}
+
+.nota-cartao-itens .nota-item {
+  align-items: flex-start;
+  min-height: 28px;
+}
+
+.nota-cartao-itens .marcador {
+  margin-top: 4px;
+}
+
+.nota-cartao-itens .nota-item-rotulo {
+  padding-top: 2px;
+}
+
+.nota-cartao-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.nota-fixar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto-3);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nota-cartao:hover .nota-fixar,
+.nota-fixar:focus-visible,
+.nota-fixar.ativo {
+  opacity: 1;
+}
+
+.nota-fixar:hover {
+  background: color-mix(in srgb, var(--texto) 12%, transparent);
+  color: var(--texto);
+}
+
+.nota-fixar.ativo {
+  color: var(--aviso);
+}
+
+.nota-fixar.ativo .icone {
+  fill: currentcolor;
+}

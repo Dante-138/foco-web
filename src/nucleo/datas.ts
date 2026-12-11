@@ -38,10 +38,18 @@ export function paraIso(ano: number, mes: number, dia: number): DataIso {
   return `${String(ano).padStart(4, '0')}-${doisDigitos(mes)}-${doisDigitos(dia)}`;
 }
 
+// Início do dia em UTC. setUTCFullYear com os três campos: Date.UTC trataria os anos de 0 a
+// 99 como 1900 a 1999.
+function dataUtc(ano: number, mes: number, dia: number): Date {
+  const data = new Date(0);
+  data.setUTCFullYear(ano, mes - 1, dia);
+  return data;
+}
+
 export function ehDataIso(valor: unknown): valor is DataIso {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const [a, m, d] = valor.split('-').map(Number) as [number, number, number];
-  const data = new Date(Date.UTC(a, m - 1, d));
+  const data = dataUtc(a, m, d);
   return data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === d;
 }
 
@@ -53,7 +61,7 @@ export function ehHora(valor: unknown): valor is Hora {
 
 function utc(iso: DataIso): number {
   const [a, m, d] = iso.split('-').map(Number) as [number, number, number];
-  return Date.UTC(a, m - 1, d);
+  return dataUtc(a, m, d).getTime();
 }
 
 function deUtc(ms: number): DataIso {
@@ -92,16 +100,18 @@ export const mesDe = (iso: DataIso): { ano: number; mes: number } => {
   return { ano: a, mes: m };
 };
 
-// "qua, 10/12"
+// "qua, 10/12". Data inválida vira texto vazio.
 export function formatarCurto(iso: DataIso): string {
-  const [, m, d] = iso.split('-');
-  return `${DIAS_CURTOS[diaDaSemana(iso)] ?? ''}, ${d ?? ''}/${m ?? ''}`;
+  if (!ehDataIso(iso)) return '';
+  const [, m, d] = iso.split('-') as [string, string, string];
+  return `${String(DIAS_CURTOS[diaDaSemana(iso)])}, ${d}/${m}`;
 }
 
-// "quarta-feira, 10 de dezembro"
+// "quarta-feira, 10 de dezembro". Data inválida vira texto vazio.
 export function formatarLongo(iso: DataIso): string {
+  if (!ehDataIso(iso)) return '';
   const [, m, d] = iso.split('-').map(Number) as [number, number, number];
-  return `${NOMES_DIAS[diaDaSemana(iso)] ?? ''}, ${d} de ${NOMES_MESES[m - 1] ?? ''}`;
+  return `${String(NOMES_DIAS[diaDaSemana(iso)])}, ${String(d)} de ${String(NOMES_MESES[m - 1])}`;
 }
 
 // "Hoje", "Amanhã", "Ontem" ou a data curta.

@@ -12,7 +12,7 @@
   --linha-forte: #343946;
   --texto: #e8eaf0;
   --texto-2: #a0a6b3;
-  --texto-3: #6a7080;
+  --texto-3: #8b92a3;
   --azul-escuro: #14213d;
   --azul: #24365c;
   --azul-claro: #2f4777;
@@ -161,11 +161,32 @@ a {
   color: var(--sobre-acento);
 }
 
-.lateral-versao {
-  margin: auto 10px 0;
+.nav-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-divisor {
+  width: calc(100% - 20px);
+  margin: 4px 10px;
+  border: 0;
+  border-top: 1px solid var(--linha);
+}
+
+.lateral-rodape {
+  margin-top: auto;
   padding-top: 16px;
+}
+
+.lateral-versao {
+  margin: 10px 10px 0;
   color: var(--texto-3);
   font-size: 12px;
+}
+
+.direcao-seletor {
+  margin-bottom: 20px;
 }
 
 .conteudo {

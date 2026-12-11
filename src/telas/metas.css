@@ -1,0 +1,112 @@
+/* Tela Metas: quatro colunas, uma por horizonte, e a revisão semanal embaixo. */
+
+.metas-grade {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.metas-coluna {
+  display: grid;
+  gap: 14px;
+}
+
+.metas-coluna .cartao-titulo {
+  margin: 0;
+}
+
+.metas-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+}
+
+.metas-periodo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px;
+  border-radius: var(--raio-p);
+  background: var(--sup-2);
+  text-align: center;
+}
+
+.metas-periodo .botao-icone {
+  font: 700 20px/1 var(--fonte);
+}
+
+.metas-media {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.metas-nova {
+  display: flex;
+  gap: 8px;
+}
+
+.metas-nova .botao {
+  flex: none;
+}
+
+.metas-lista .vazio {
+  padding: 18px 12px;
+  font-size: 14px;
+}
+
+.meta {
+  align-items: flex-start;
+  padding: 10px 4px;
+}
+
+.meta .marcador {
+  margin-top: 2px;
+}
+
+.meta-corpo {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+
+.meta-notas {
+  overflow-wrap: anywhere;
+}
+
+.meta-progresso {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meta-controle {
+  flex: 1;
+  accent-color: var(--acento);
+  cursor: pointer;
+}
+
+.meta-pct {
+  min-width: 40px;
+  text-align: right;
+  color: var(--texto-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.linha.meta.feita .meta-controle {
+  opacity: 0.55;
+}
+
+.metas-revisao {
+  display: grid;
+  gap: 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}

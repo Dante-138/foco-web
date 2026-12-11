@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { VERSAO_APP, estadoAppVazio, sanearApp } from '../../src/nucleo/app-foco.ts';
+import {
+  FORMATO_BACKUP_SITE,
+  MENSAGEM_MOTIVO,
+  VERSAO_BACKUP_SITE,
+  gerarBackupSite,
+  lerBackupSite,
+} from '../../src/nucleo/backup-site.ts';
+import { estadoWebVazio, sanearWeb } from '../../src/nucleo/web.ts';
+
+const gerarId = (): string => 'id-novo';
+
+const app = sanearApp(
+  {
+    listas: [{ id: 'l1', nome: 'Casa' }],
+    tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Pagar conta', prazo: '2026-12-12' }],
+    aba: 'tarefas',
+  },
+  gerarId,
+).estado;
+const web = sanearWeb({ notas: [{ id: 'n1', titulo: 'Ideia', texto: 'texto' }], visao: { frase: 'Fazer acontecer' } });
+
+describe('gerarBackupSite', () => {
+  it('grava formato, versão, instante e as duas partes', () => {
+    const dados = JSON.parse(gerarBackupSite({ app, web }, 1234)) as Record<string, unknown>;
+    expect(dados['formato']).toBe(FORMATO_BACKUP_SITE);
+    expect(dados['versao']).toBe(VERSAO_BACKUP_SITE);
+    expect(dados['exportadoEm']).toBe(1234);
+    expect(dados['web']).toEqual(web);
+    expect((dados['app'] as Record<string, unknown>)['aba']).toBe('tarefas');
+  });
+
+  it('omite a parte ausente', () => {
+    const dados = JSON.parse(gerarBackupSite({ app: null, web }, 1)) as Record<string, unknown>;
+    expect('app' in dados).toBe(false);
+    const soApp = JSON.parse(gerarBackupSite({ app, web: null }, 1)) as Record<string, unknown>;
+    expect('web' in soApp).toBe(false);
+  });
+});
+
+describe('lerBackupSite', () => {
+  it('ida e volta devolve as duas partes iguais', () => {
+    const resultado = lerBackupSite(gerarBackupSite({ app, web }, 1), gerarId);
+    expect(resultado).toEqual({ ok: true, app, web });
+  });
+
+  it('aceita só a parte do site', () => {
+    const resultado = lerBackupSite(gerarBackupSite({ app: null, web }, 1), gerarId);
+    expect(resultado).toEqual({ ok: true, app: null, web });
+  });
+
+  it('aceita só a parte do app', () => {
+    const resultado = lerBackupSite(gerarBackupSite({ app, web: null }, 1), gerarId);
+    expect(resultado).toEqual({ ok: true, app, web: null });
+  });
+
+  it.each([
+    ['', 'vazio'],
+    ['   ', 'vazio'],
+    ['{nao e json', 'ilegivel'],
+    ['[1,2]', 'ilegivel'],
+    ['"texto"', 'ilegivel'],
+    ['{"formato":"outro","web":{}}', 'nao-e-backup'],
+    [`{"formato":"${FORMATO_BACKUP_SITE}","versao":1}`, 'nao-e-backup'],
+    [`{"formato":"${FORMATO_BACKUP_SITE}","versao":1,"app":[],"web":"x"}`, 'nao-e-backup'],
+    [`{"formato":"${FORMATO_BACKUP_SITE}","versao":${String(VERSAO_BACKUP_SITE + 1)},"web":{}}`, 'versao-mais-nova'],
+    [`{"formato":"${FORMATO_BACKUP_SITE}","versao":1,"app":{"versao":${String(VERSAO_APP + 1)}}}`, 'versao-mais-nova'],
+  ])('recusa %j com o motivo %s', (texto, motivo) => {
+    expect(lerBackupSite(texto, gerarId)).toEqual({ ok: false, motivo });
+  });
+
+  it('aceita versão igual à atual e sem número de versão', () => {
+    const igual = `{"formato":"${FORMATO_BACKUP_SITE}","versao":${String(VERSAO_BACKUP_SITE)},"app":{"versao":${String(VERSAO_APP)},"tarefas":[]}}`;
+    expect(lerBackupSite(igual, gerarId)).toEqual({ ok: true, app: estadoAppVazio(gerarId), web: null });
+    const semVersao = `{"formato":"${FORMATO_BACKUP_SITE}","web":{"notas":[]}}`;
+    expect(lerBackupSite(semVersao, gerarId)).toEqual({ ok: true, app: null, web: estadoWebVazio() });
+  });
+
+  it('parte vazia ou sem coleção conhecida não conta (não zera os dados)', () => {
+    const soVazias = `{"formato":"${FORMATO_BACKUP_SITE}","app":{},"web":{}}`;
+    expect(lerBackupSite(soVazias, gerarId)).toEqual({ ok: false, motivo: 'nao-e-backup' });
+    const appVazioWebCheio = `{"formato":"${FORMATO_BACKUP_SITE}","app":{"aba":"x"},"web":{"visao":{"frase":"f"}}}`;
+    const lido = lerBackupSite(appVazioWebCheio, gerarId);
+    expect(lido.ok && lido.app).toBe(null);
+    expect(lido.ok && lido.web?.visao.frase).toBe('f');
+  });
+
+  it('tem mensagem para todo motivo', () => {
+    expect(Object.keys(MENSAGEM_MOTIVO).sort()).toEqual(['ilegivel', 'nao-e-backup', 'vazio', 'versao-mais-nova']);
+  });
+});

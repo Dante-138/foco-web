@@ -3,6 +3,7 @@
 import './estilo.css';
 import { paraIso } from './nucleo/datas.ts';
 import { carregar, gerarId, gravarPendentes, loja } from './dados/loja.ts';
+import { armazenamentoPersistente } from './dados/armazem.ts';
 import { iniciarLayout } from './layout.ts';
 import { iniciarAlarmes } from './servicos/alarmes.ts';
 import { aviso } from './ui/componentes.ts';
@@ -29,9 +30,16 @@ async function iniciar(): Promise<void> {
   await carregar();
   iniciarLayout(raiz, ctx);
   iniciarAlarmes(ctx);
+  // Grava o pendente ao esconder a aba (mais confiável que pagehide no celular) e ao sair.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void gravarPendentes();
+  });
   window.addEventListener('pagehide', () => {
     void gravarPendentes();
   });
+  if (!(await armazenamentoPersistente())) {
+    aviso('Este navegador não está guardando os dados: eles somem ao fechar. Exporte um backup na Ponte.');
+  }
 }
 
 void iniciar();

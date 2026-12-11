@@ -121,19 +121,20 @@ function comId(valor: unknown, nome: string, avisos: string[]): Bruto[] {
   });
 }
 
-const comoItemRotina = (i: Bruto): ItemRotina => ({
+// Ligação com hábito que não existe mais vira null, como no app.
+const comoItemRotina = (i: Bruto, idsHabitos: ReadonlySet<string>): ItemRotina => ({
   id: i['id'] as string,
   tipo: i['tipo'] === 'secao' ? 'secao' : 'item',
   texto: texto(i['texto']),
   hora: horaOuNula(i['hora']),
-  habitoId: textoOuNulo(i['habitoId']),
+  habitoId: typeof i['habitoId'] === 'string' && idsHabitos.has(i['habitoId']) ? i['habitoId'] : null,
 });
 
-const comoRotina = (r: Bruto, avisos: string[]): Rotina => ({
+const comoRotina = (r: Bruto, idsHabitos: ReadonlySet<string>, avisos: string[]): Rotina => ({
   id: r['id'] as string,
   nome: texto(r['nome']) || 'Rotina',
   diasDaSemana: dias(r['diasDaSemana']),
-  itens: comId(r['itens'], 'itens de rotina', avisos).map(comoItemRotina),
+  itens: comId(r['itens'], 'itens de rotina', avisos).map((i) => comoItemRotina(i, idsHabitos)),
 });
 
 const comoHabito = (h: Bruto): Habito => {
@@ -161,13 +162,29 @@ const comoSubtarefa = (s: Bruto): Subtarefa => ({
   feita: s['feita'] === true,
 });
 
+// As mesmas regras do app (repeticao.js e lembretes.js).
+export const UNIDADES_REPETICAO = ['dia', 'semana', 'mes', 'ano'] as const;
+export const MAXIMO_DE_INTERVALOS = 99;
+export const MAXIMO_DE_ANTECEDENCIA = 30;
+
 const comoRepeticao = (v: unknown): Repeticao | null =>
-  ehObjeto(v) && typeof v['unidade'] === 'string'
-    ? { cada: Math.max(1, numeroOu(v['cada'], 1)), unidade: v['unidade'] }
+  ehObjeto(v) &&
+  typeof v['unidade'] === 'string' &&
+  (UNIDADES_REPETICAO as readonly string[]).includes(v['unidade']) &&
+  typeof v['cada'] === 'number' &&
+  Number.isInteger(v['cada']) &&
+  v['cada'] >= 1 &&
+  v['cada'] <= MAXIMO_DE_INTERVALOS
+    ? { cada: v['cada'], unidade: v['unidade'] }
     : null;
 
+// Dias inteiros de 1 a 30, sem repetir, em ordem.
 const avisosDaTarefa = (v: unknown): number[] =>
-  Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n) && n >= 0) : [];
+  Array.isArray(v)
+    ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= MAXIMO_DE_ANTECEDENCIA))].sort(
+        (a, b) => a - b,
+      )
+    : [];
 
 function comoTarefa(t: Bruto, listaPadrao: string, idsListas: Set<string>, avisos: string[]): Tarefa {
   const listaId = typeof t['listaId'] === 'string' && idsListas.has(t['listaId']) ? t['listaId'] : listaPadrao;
@@ -192,7 +209,10 @@ function comoTarefa(t: Bruto, listaPadrao: string, idsListas: Set<string>, aviso
 const comoPausa = (p: Bruto): Pausa | null => {
   const de = dataOuNula(p['de']);
   const ate = dataOuNula(p['ate']);
-  return de && ate ? { id: p['id'] as string, nome: texto(p['nome']) || 'Pausa', de, ate } : null;
+  if (!de || !ate) return null;
+  // Datas invertidas viram o intervalo certo, como o emOrdem do app.
+  const [inicio, fim] = de <= ate ? [de, ate] : [ate, de];
+  return { id: p['id'] as string, nome: texto(p['nome']) || 'Pausa', de: inicio, ate: fim };
 };
 
 // Mapa habitoId -> dia -> valor, mantendo só dias válidos e valores aceitos.
@@ -260,13 +280,17 @@ export function sanearApp(bruto: unknown, gerarId: () => string): { estado: Esta
     typeof b['listaAtiva'] === 'string' && (idsListas.has(b['listaAtiva']) || b['listaAtiva'] === 'estrela');
   const extras: Record<string, unknown> = {};
   for (const [chave, valor] of Object.entries(b)) if (!CAMPOS.includes(chave)) extras[chave] = valor;
+  const habitos = comId(b['habitos'], 'hábitos', avisos).map(comoHabito);
+  const idsHabitos = new Set(habitos.map((h) => h.id));
+  const rotinas = comId(b['rotinas'], 'rotinas', avisos).map((r) => comoRotina(r, idsHabitos, avisos));
+  const rotinaAtiva = textoOuNulo(b['rotinaAtiva']);
   const estado: EstadoApp = {
     versao: VERSAO_APP,
-    rotinas: comId(b['rotinas'], 'rotinas', avisos).map((r) => comoRotina(r, avisos)),
-    rotinaAtiva: textoOuNulo(b['rotinaAtiva']),
+    rotinas,
+    rotinaAtiva: rotinas.some((r) => r.id === rotinaAtiva) ? rotinaAtiva : null,
     rotinaDoDiaEm: dataOuNula(b['rotinaDoDiaEm']),
     marcasRotina: marcas(b['marcasRotina']),
-    habitos: comId(b['habitos'], 'hábitos', avisos).map(comoHabito),
+    habitos,
     registros: mapaPorDia(b['registros'], ehRegistro),
     notasHabito: mapaPorDia(b['notasHabito'], ehTextoCheio),
     pausas: comId(b['pausas'], 'pausas', avisos).flatMap((p) => comoPausa(p) ?? []),
