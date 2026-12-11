@@ -1,8 +1,8 @@
 {
-  "name": "eng-software-quality",
+  "name": "foco-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Guia e template de portão de qualidade para projetos feitos com agentes de IA",
+  "description": "Site de produtividade ligado ao app Foco: tarefas, hábitos, rotinas, notas, agenda, diário e metas",
   "type": "module",
   "license": "MIT",
   "scripts": {

@@ -1,0 +1,226 @@
+/* Tela Foco e alarmes. Só tokens do tema (estilo.css). */
+
+.foco-grade {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+}
+
+.foco-timer {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.foco-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.foco-anel {
+  position: relative;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+}
+
+.foco-anel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.foco-anel-trilha {
+  fill: none;
+  stroke: var(--sup-3);
+  stroke-width: 10;
+}
+
+.foco-anel-progresso {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s linear;
+}
+
+.foco-anel.pausa .foco-anel-progresso {
+  stroke: var(--ok);
+}
+
+.foco-anel.pausado .foco-anel-progresso {
+  stroke: var(--texto-3);
+}
+
+.foco-centro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.foco-relogio {
+  font: 700 clamp(40px, 9vw, 56px) / 1 var(--fonte-titulo);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.foco-estado {
+  color: var(--texto-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.foco-rotulo {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+}
+
+.foco-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.foco-botoes .botao {
+  min-width: 112px;
+  min-height: 44px;
+}
+
+.foco-resumo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--linha);
+}
+
+.foco-resumo-item {
+  display: grid;
+  gap: 4px;
+}
+
+.foco-sessoes {
+  width: 100%;
+}
+
+.foco-alarmes-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.foco-alarmes-topo .cartao-titulo {
+  margin: 0;
+}
+
+.foco-proximo {
+  margin: 0 0 12px;
+  color: var(--texto-2);
+}
+
+.foco-nota {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--raio-p);
+  background: var(--sup-2);
+  color: var(--texto-2);
+  font-size: 13px;
+}
+
+.foco-permissao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  color: var(--texto-2);
+  font-size: 13px;
+}
+
+.foco-alarme {
+  min-height: 64px;
+  gap: 14px;
+}
+
+.foco-alarme.desligado .foco-hora,
+.foco-alarme.desligado .foco-alarme-rotulo {
+  color: var(--texto-3);
+}
+
+.foco-hora {
+  min-width: 78px;
+  font: 700 28px/1 var(--fonte-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.foco-alarme-info {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  justify-items: start;
+}
+
+.foco-alarme-rotulo {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.foco-dias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.foco-dia {
+  min-width: 52px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  background: var(--sup-1);
+  color: var(--texto-2);
+  font: 600 13px var(--fonte);
+  cursor: pointer;
+}
+
+.foco-dia[aria-pressed='true'] {
+  border-color: var(--azul-claro);
+  background: var(--azul);
+  color: var(--sobre-acento);
+}
+
+.foco-erro {
+  margin: 0 0 8px;
+  color: var(--perigo);
+  font-size: 13px;
+}
+
+.foco-modo {
+  margin-bottom: 14px;
+}
+
+.foco-coluna {
+  display: grid;
+  gap: 16px;
+}
+
+.foco-vazio {
+  list-style: none;
+}

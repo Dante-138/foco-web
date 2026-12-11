@@ -16,3 +16,6 @@ receitas/c-sanitizers/build/
 *.jks
 *.keystore
 *.p12
+
+# Dados pessoais locais (backup, visão inicial): nunca no repositório
+.local/

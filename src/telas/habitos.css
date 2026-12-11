@@ -1,0 +1,368 @@
+/* Tela Hábitos. Só tokens do tema (estilo.css). Cada linha e cada seletor define --cor
+   com a cor do hábito: var(--cor-<cor>). */
+
+.hab-rolagem {
+  overflow-x: auto;
+  padding-bottom: 6px;
+  background: var(--sup-1);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+
+.hab-grade {
+  --n: 7;
+
+  display: grid;
+  min-width: max-content;
+}
+
+.hab-linha {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) repeat(var(--n), 44px) 72px 72px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--linha);
+}
+
+.hab-grade > .hab-linha:first-child {
+  border-top: 0;
+}
+
+.hab-linha.arquivado {
+  opacity: 0.6;
+}
+
+.hab-titulos {
+  position: sticky;
+  top: 0;
+  padding-block: 10px 6px;
+  background: var(--sup-1);
+  color: var(--texto-3);
+}
+
+.hab-dia {
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+  font-size: 12px;
+}
+
+.hab-dia small {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hab-dia strong {
+  color: var(--texto-2);
+  font-size: 14px;
+}
+
+.hab-dia.hoje strong {
+  color: var(--acento);
+}
+
+.hab-titulo-stat {
+  text-align: center;
+  font-size: 12px;
+}
+
+/* ----------------------------------------------------------------- nome */
+
+.hab-nome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--texto);
+  font: 600 15px var(--fonte);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hab-nome:hover {
+  background: var(--sup-2);
+}
+
+.hab-ponto {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cor, var(--acento));
+}
+
+.hab-nome-texto {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hab-nome-texto small {
+  color: var(--texto-3);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+/* --------------------------------------------------------------- células */
+
+.hab-celula,
+.hab-celula-entrada {
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--raio-p);
+  font: 600 12px var(--fonte);
+  text-align: center;
+}
+
+.hab-celula {
+  border: 1px solid var(--linha-forte);
+  background: var(--sup-2);
+  color: var(--texto-2);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+
+.hab-celula:hover {
+  border-color: var(--cor, var(--acento));
+}
+
+.hab-celula.feito {
+  border-color: var(--cor, var(--acento));
+  background: var(--cor, var(--acento));
+  color: var(--fundo);
+}
+
+.hab-celula.parcial {
+  border-color: var(--cor, var(--acento));
+  background: color-mix(in srgb, var(--cor, var(--acento)) 28%, var(--sup-2));
+  color: var(--texto);
+}
+
+.hab-celula.pulado {
+  background: transparent;
+  color: var(--texto-2);
+  font-size: 18px;
+}
+
+.hab-celula.folga {
+  border-color: transparent;
+  background: var(--sup-1);
+  opacity: 0.45;
+}
+
+.hab-celula.hoje {
+  box-shadow: 0 0 0 2px var(--acento);
+}
+
+.hab-celula-entrada {
+  border: 1px solid var(--acento);
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.hab-celula-entrada:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------- sequência e taxa */
+
+.hab-stat {
+  display: grid;
+  justify-items: center;
+  line-height: 1.1;
+}
+
+.hab-stat strong {
+  font: 700 18px var(--fonte-titulo);
+}
+
+.hab-stat small {
+  color: var(--texto-3);
+  font-size: 11px;
+}
+
+/* ----------------------------------------------------------------- folha */
+
+.hab-duas-colunas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hab-duas-colunas[hidden] {
+  display: none;
+}
+
+.hab-cores,
+.hab-dias-semana {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hab-cor {
+  width: 28px;
+  height: 28px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--cor);
+  cursor: pointer;
+}
+
+.hab-cor[aria-pressed='true'] {
+  border-color: var(--texto);
+  box-shadow: 0 0 0 2px var(--sup-2) inset;
+}
+
+.hab-dia-semana {
+  min-width: 46px;
+  min-height: 34px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-p);
+  background: var(--sup-1);
+  color: var(--texto-2);
+  font: 600 13px var(--fonte);
+  cursor: pointer;
+}
+
+.hab-dia-semana[aria-pressed='true'] {
+  border-color: var(--azul-claro);
+  background: var(--azul);
+  color: var(--sobre-acento);
+}
+
+.hab-acoes-habito {
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.hab-painel {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.hab-subtitulo {
+  margin-top: 8px;
+  color: var(--texto-2);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.hab-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.hab-resumo-item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-p);
+  background: var(--sup-1);
+}
+
+.hab-resumo-item strong {
+  font: 700 18px var(--fonte-titulo);
+}
+
+.hab-resumo-item small {
+  color: var(--texto-3);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------ mapa de calor */
+
+.hab-mapa {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px;
+}
+
+.hab-mapa-coluna {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.hab-mapa-dia {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  background: var(--sup-3);
+  cursor: pointer;
+}
+
+.hab-mapa-dia.feito {
+  border-color: var(--cor, var(--acento));
+  background: var(--cor, var(--acento));
+}
+
+.hab-mapa-dia.parcial {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--cor, var(--acento)) 40%, var(--sup-3));
+}
+
+.hab-mapa-dia.pulado {
+  background: repeating-linear-gradient(135deg, var(--sup-3) 0 3px, var(--sup-1) 3px 6px);
+}
+
+.hab-mapa-dia.folga {
+  border-color: transparent;
+  background: var(--sup-1);
+}
+
+.hab-mapa-dia.futuro {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+
+.hab-mapa-dia.selecionado {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+
+.hab-marca-dia {
+  justify-content: space-between;
+  margin-top: 0;
+}
+
+.hab-notas .linha {
+  align-items: baseline;
+}
+
+.hab-nota-data {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--acento);
+  font: 600 13px var(--fonte);
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .hab-linha {
+    grid-template-columns: minmax(150px, 1fr) repeat(var(--n), 44px) 64px 64px;
+    padding-inline: 8px;
+  }
+
+  .hab-duas-colunas {
+    grid-template-columns: 1fr;
+  }
+}

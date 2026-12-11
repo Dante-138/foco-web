@@ -1,38 +1,45 @@
-// Interface de exemplo: liga o núcleo à página.
-//
-// Regras que o lint impõe aqui: nada de HTML em texto (innerHTML e afins) e
-// nenhum console.log esquecido. A versão e o commit vêm do build (vite.config.ts).
+// Entrada do site: carrega os dados, monta o layout e liga os alarmes.
 
 import './estilo.css';
-import { descreverPrazo, lerData, type DataIso } from './nucleo/prazo.ts';
+import { paraIso } from './nucleo/datas.ts';
+import { carregar, gerarId, gravarPendentes, loja } from './dados/loja.ts';
+import { armazenamentoPersistente } from './dados/armazem.ts';
+import { iniciarLayout } from './layout.ts';
+import { iniciarAlarmes } from './servicos/alarmes.ts';
+import { aviso } from './ui/componentes.ts';
+import type { Contexto } from './telas/tipos.ts';
 
-function elemento<T extends HTMLElement>(id: string, tipo: new () => T): T {
-  const alvo = document.getElementById(id);
-  if (!(alvo instanceof tipo)) throw new Error(`Elemento #${id} ausente ou de outro tipo`);
-  return alvo;
+const ctx: Contexto = {
+  hoje: () => {
+    const agora = new Date();
+    return paraIso(agora.getFullYear(), agora.getMonth() + 1, agora.getDate());
+  },
+  agora: () => Date.now(),
+  gerarId,
+  navegar: (rota) => {
+    location.hash = rota;
+  },
+};
+
+async function iniciar(): Promise<void> {
+  const raiz = document.getElementById('app');
+  if (!raiz) throw new Error('Elemento #app ausente');
+  loja.aoFalharGravacao(() => {
+    aviso('Não consegui salvar no navegador. Exporte um backup em "Ponte com o app".');
+  });
+  await carregar();
+  iniciarLayout(raiz, ctx);
+  iniciarAlarmes(ctx);
+  // Grava o pendente ao esconder a aba (mais confiável que pagehide no celular) e ao sair.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void gravarPendentes();
+  });
+  window.addEventListener('pagehide', () => {
+    void gravarPendentes();
+  });
+  if (!(await armazenamentoPersistente())) {
+    aviso('Este navegador não está guardando os dados: eles somem ao fechar. Exporte um backup na Ponte.');
+  }
 }
 
-function hojeLocal(): DataIso {
-  const agora = new Date();
-  const texto = [
-    agora.getFullYear(),
-    String(agora.getMonth() + 1).padStart(2, '0'),
-    String(agora.getDate()).padStart(2, '0'),
-  ].join('-');
-  const hoje = lerData(texto);
-  if (!hoje) throw new Error(`Data local inválida: ${texto}`);
-  return hoje;
-}
-
-const campo = elemento('prazo', HTMLInputElement);
-const saida = elemento('resultado', HTMLOutputElement);
-const versao = elemento('versao', HTMLElement);
-
-function atualizar(): void {
-  const prazo = lerData(campo.value);
-  saida.textContent = prazo ? descreverPrazo(hojeLocal(), prazo) : 'Escolha uma data.';
-}
-
-campo.addEventListener('input', atualizar);
-versao.textContent = `v${__VERSAO__} (${__COMMIT__})`;
-atualizar();
+void iniciar();
