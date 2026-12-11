@@ -88,3 +88,11 @@ test('é instalável: manifest e service worker registrados sem violar a CSP', a
     .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration())))
     .toBe(true);
 });
+
+test('Ctrl+K cria uma tarefa para hoje sem sair do teclado', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Buscar ou criar' }).fill('h Revisar o PR');
+  await page.keyboard.press('Enter');
+  await page.goto('./#tarefas');
+  await expect(page.getByText('Revisar o PR')).toBeVisible();
+});
