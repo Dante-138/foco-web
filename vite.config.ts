@@ -49,6 +49,7 @@ export default defineConfig({
     __VERSAO__: JSON.stringify(pacote.version),
     __COMMIT__: JSON.stringify(commitAtual()),
   },
+  base: './',
   plugins: [politicaDeSeguranca()],
   build: { sourcemap: true },
 });
