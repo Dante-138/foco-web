@@ -79,3 +79,11 @@ test('os dados ficam guardados depois de recarregar', async ({ page }) => {
   await page.reload();
   await expect(page.locator('.ponte-resumo')).toContainText('1 hábitos');
 });
+
+test('Ctrl+K cria uma tarefa para hoje sem sair do teclado', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Buscar ou criar' }).fill('h Revisar o PR');
+  await page.keyboard.press('Enter');
+  await page.goto('./#tarefas');
+  await expect(page.getByText('Revisar o PR')).toBeVisible();
+});

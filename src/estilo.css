@@ -611,3 +611,51 @@ textarea.entrada {
     animation: none !important;
   }
 }
+
+/* ------------------------------------------------------------- paleta (Ctrl+K) */
+
+.botao-paleta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-p);
+  background: var(--fundo);
+  color: var(--texto-2);
+  font: 500 14px var(--fonte);
+  cursor: pointer;
+}
+
+.botao-paleta:hover {
+  color: var(--texto);
+  border-color: var(--azul-claro);
+}
+
+.botao-paleta kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--sup-3);
+  color: var(--texto-2);
+  font: 600 11px var(--fonte);
+}
+
+.paleta-lista {
+  margin-top: 10px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.paleta-item {
+  padding: 8px 10px;
+  border-radius: var(--raio-p);
+  cursor: pointer;
+}
+
+.paleta-item.ativo {
+  background: var(--azul);
+  color: var(--sobre-acento);
+}

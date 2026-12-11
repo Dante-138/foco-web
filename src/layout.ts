@@ -17,6 +17,7 @@ import { montar as notas } from './telas/notas.ts';
 import { montar as foco } from './telas/foco.ts';
 import { direcao } from './telas/direcao.ts';
 import { montar as ponte } from './telas/ponte.ts';
+import { abrirPaleta } from './ui/paleta.ts';
 
 type Menu = 'app' | 'site' | 'rodape' | 'atalho';
 
@@ -97,6 +98,32 @@ function menuMovel(lateral: HTMLElement): {
   return { veu, alternar, abrirMenu };
 }
 
+// Botão "Buscar ou criar" na lateral e o atalho Ctrl+K (Cmd+K) em qualquer tela.
+function ligarPaleta(ctx: Contexto): HTMLButtonElement {
+  const destinos = ROTAS.filter((r) => r.menu !== 'atalho').map((r) => ({ id: r.id, titulo: r.titulo }));
+  document.addEventListener('keydown', (evento) => {
+    if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'k') {
+      evento.preventDefault();
+      abrirPaleta(ctx, destinos);
+    }
+  });
+  return h(
+    'button',
+    {
+      class: 'botao-paleta',
+      attrs: { type: 'button' },
+      on: {
+        click: () => {
+          abrirPaleta(ctx, destinos);
+        },
+      },
+    },
+    icone('busca'),
+    h('span', {}, 'Buscar ou criar'),
+    h('kbd', {}, 'Ctrl K'),
+  );
+}
+
 export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
   const area = h('main', { class: 'tela', attrs: { id: 'tela', tabindex: '-1' } });
   const data = h('p', { class: 'lateral-data' });
@@ -105,6 +132,7 @@ export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
     { class: 'lateral' },
     h('div', { class: 'marca' }, h('span', { class: 'marca-ponto' }), 'Foco'),
     data,
+    ligarPaleta(ctx),
     h(
       'div',
       { class: 'nav' },
