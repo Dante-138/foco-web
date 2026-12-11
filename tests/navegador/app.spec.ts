@@ -58,7 +58,9 @@ test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await page.getByLabel('Backup do app').fill(backup);
   await page.getByRole('button', { name: 'Trazer' }).click();
   await page.getByRole('button', { name: 'Trocar' }).click();
-  await expect(page.locator('.ponte-resultado').first()).toHaveText('Importado.');
+  await expect(page.locator('.cartao', { hasText: 'Trazer do app' }).locator('.ponte-resultado')).toHaveText(
+    'Importado.',
+  );
   await expect(page.locator('.ponte-resumo')).toContainText('1 tarefas');
 });
 
