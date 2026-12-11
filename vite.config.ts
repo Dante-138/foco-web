@@ -27,7 +27,8 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
-  "connect-src 'self'",
+  // Drive e Agenda do Google (sincronia e leitura da agenda).
+  "connect-src 'self' https://www.googleapis.com",
   "base-uri 'none'",
   "form-action 'none'",
   "require-trusted-types-for 'script'",

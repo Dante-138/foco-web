@@ -33,17 +33,21 @@ Regras:
 Cuidado da v1: é cópia inteira, sem junção. Use um lado de cada vez entre uma transferência e
 outra.
 
-## v2: sincronia automática (em preparo)
+## v2: sincronia automática pelo Drive
 
-Decisão de 16/11/2026: arquivo na pasta oculta do app no Google Drive da pessoa
+Decisão de 16/11/2026: arquivos na pasta oculta do app no Google Drive da pessoa
 (`appDataFolder`, escopo `https://www.googleapis.com/auth/drive.appdata`).
 
-- Arquivo comum: `foco-sync.json` =
-  `{ "formato": "foco-sync", "versao": 1, "app": <estado v11>, "carimbos": { <caminho>: ms } }`.
-- Junção pedaço a pedaço com carimbo e lápide, o algoritmo de `nucleo/mesclar.js` do app
-  (branch `feat/sync-merge`). O site porta o mesmo algoritmo para TypeScript.
-- Arquivo só do site: `foco-web.json` (dados de `web.ts`), na mesma pasta.
-- OAuth: projeto do dono no Google Cloud com dois clientes, Web (origem
-  `https://dante-138.github.io`) e Android. Nenhum segredo vai para o repositório.
-- A CSP do site passa a liberar só `https://www.googleapis.com` e
-  `https://accounts.google.com` em `connect-src` e `script-src` quando a v2 entrar.
+- `foco-sync.json`: dados do app. `foco-web.json`: dados só do site. Mesmo formato nos dois:
+  `{ "formato": "foco-sync", "versao": 1, "pedacos": { <caminho>: <texto JSON> }, "carimbos": { <caminho>: ms } }`.
+- Pedaços, carimbos, lápides e junção são os do `nucleo/mesclar.js` do app (branch
+  `feat/sync-merge`), portados em `src/nucleo/sincronia.ts`, com os mesmos caminhos para os
+  dados do app. O site acrescenta o tipo `["entrada", dicionário, chave]` só para o diário e as
+  revisões, que ficam em `foco-web.json` (o app nunca lê).
+- Arquivo com `versao` maior que a conhecida: o lado mais velho não junta nem grava por cima.
+- Login: OAuth do Google pelo redirecionamento da própria página (fluxo de token), cliente Web
+  do projeto do dono, com origem `https://dante-138.github.io` e endereço de volta
+  `https://dante-138.github.io/foco-web/`. O ID do cliente fica em `src/servicos/google.ts`;
+  a chave secreta nunca entra no repositório.
+- Parte do app: ler e gravar `foco-sync.json` com o mesmo `mesclar` (cliente OAuth Android do
+  mesmo projeto). Até lá, o site sincroniza entre navegadores e o celular entra pela ponte v1.

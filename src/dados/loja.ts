@@ -7,7 +7,16 @@
 // Toda mudança passa por mudarApp/mudarWeb com uma função pura do núcleo:
 //   loja.mudarApp((e) => concluirTarefa(e, id, agora()))
 
-import { estadoAppVazio, sanearApp, type EstadoApp } from '../nucleo/app-foco.ts';
+import { estadoAppVazio, planoApp, sanearApp, type EstadoApp } from '../nucleo/app-foco.ts';
+import {
+  ESQUEMA_APP,
+  ESQUEMA_WEB,
+  carimbar,
+  pedacos,
+  type Carimbos,
+  type Copia,
+  type Pedacos,
+} from '../nucleo/sincronia.ts';
 import { estadoWebVazio, sanearWeb, type EstadoWeb } from '../nucleo/web.ts';
 import { novoId } from '../nucleo/ids.ts';
 import { gravar, ler } from './armazem.ts';
@@ -24,6 +33,23 @@ let web: EstadoWeb = estadoWebVazio();
 const assinantes = new Set<Assinante>();
 const pendentes = new Set<string>();
 let espera: ReturnType<typeof setTimeout> | null = null;
+
+// Sincronia: os pedaços do último estado gravado e o carimbo de cada um. Cada gravação compara
+// os pedaços de antes e de depois e carimba o que mudou com a hora (ver nucleo/sincronia.ts).
+export type Qual = 'app' | 'web';
+const pedacosDe = (qual: Qual): Pedacos =>
+  qual === 'app' ? pedacos(planoApp(app), ESQUEMA_APP) : pedacos({ ...web }, ESQUEMA_WEB);
+const base: Record<Qual, Pedacos> = { app: new Map(), web: new Map() };
+const carimbos: Record<Qual, Carimbos> = { app: {}, web: {} };
+const chaveCarimbos = (qual: Qual): string => `carimbos:${qual}`;
+let aoMudarLocal: () => void = () => undefined;
+
+async function carimbarEGravar(qual: Qual): Promise<void> {
+  const depois = pedacosDe(qual);
+  carimbos[qual] = carimbar(carimbos[qual], base[qual], depois, Date.now());
+  base[qual] = depois;
+  await gravar(chaveCarimbos(qual), carimbos[qual]);
+}
 let aoFalhar: (erro: unknown) => void = (erro) => {
   console.error('Falha ao gravar', erro);
 };
@@ -51,7 +77,9 @@ export async function gravarPendentes(): Promise<void> {
   for (const chave of chaves) {
     try {
       await gravar(chave, chave === CHAVE_APP ? app : web);
+      await carimbarEGravar(chave === CHAVE_APP ? 'app' : 'web');
       canal?.postMessage(chave);
+      aoMudarLocal();
     } catch (erro) {
       // Continua pendente: a próxima mudança ou a saída da página tenta de novo.
       pendentes.add(chave);
@@ -68,6 +96,10 @@ async function relerDeOutraAba(chave: unknown): Promise<void> {
   if (chave === CHAVE_APP) app = sanearApp(bruto, gerarId).estado;
   else if (chave === CHAVE_WEB) web = sanearWeb(bruto);
   else return;
+  const qual: Qual = chave === CHAVE_APP ? 'app' : 'web';
+  base[qual] = pedacosDe(qual);
+  const lidos = await ler(chaveCarimbos(qual));
+  if (lidos && typeof lidos === 'object') carimbos[qual] = lidos as Carimbos;
   avisar();
 }
 
@@ -114,12 +146,42 @@ export const loja = {
   aoFalharGravacao(tratar: (erro: unknown) => void): void {
     aoFalhar = tratar;
   },
+
+  // Sincronia: a cópia local (pedaços e carimbos) e a aplicação do resultado da junção, que
+  // não carimba de novo (os carimbos já vêm da junção).
+  copia(qual: Qual): Copia {
+    return { pedacos: base[qual], carimbos: carimbos[qual] };
+  },
+
+  plano(qual: Qual): Record<string, unknown> {
+    return qual === 'app' ? planoApp(app) : { ...web };
+  },
+
+  async aplicarSincronia(qual: Qual, estado: EstadoApp | EstadoWeb, novos: Carimbos): Promise<void> {
+    if (qual === 'app') app = estado as EstadoApp;
+    else web = estado as EstadoWeb;
+    base[qual] = pedacosDe(qual);
+    carimbos[qual] = novos;
+    await gravar(qual === 'app' ? CHAVE_APP : CHAVE_WEB, qual === 'app' ? app : web);
+    await gravar(chaveCarimbos(qual), novos);
+    canal?.postMessage(qual === 'app' ? CHAVE_APP : CHAVE_WEB);
+    avisar();
+  },
+
+  aoMudarLocal(tratar: () => void): void {
+    aoMudarLocal = tratar;
+  },
 };
 
 export async function carregar(): Promise<void> {
   const [brutoApp, brutoWeb] = await Promise.all([ler(CHAVE_APP), ler(CHAVE_WEB)]);
   if (brutoApp !== undefined) app = sanearApp(brutoApp, gerarId).estado;
   if (brutoWeb !== undefined) web = sanearWeb(brutoWeb);
+  const [cApp, cWeb] = await Promise.all([ler(chaveCarimbos('app')), ler(chaveCarimbos('web'))]);
+  if (cApp && typeof cApp === 'object') carimbos.app = cApp as Carimbos;
+  if (cWeb && typeof cWeb === 'object') carimbos.web = cWeb as Carimbos;
+  base.app = pedacosDe('app');
+  base.web = pedacosDe('web');
   canal?.addEventListener('message', (evento) => {
     void relerDeOutraAba(evento.data);
   });
