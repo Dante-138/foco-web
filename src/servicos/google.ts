@@ -4,8 +4,10 @@
 // O ID do cliente não é segredo: ele identifica o app na tela de permissão do Google. A chave
 // secreta do cliente nunca entra no site. O token fica só neste navegador e vale uma hora.
 
-// Preenchido quando o cliente OAuth do Google existir (ver docs/PONTE.md).
-const CONFIG: { clienteId: string } = { clienteId: '' };
+// Cliente OAuth do tipo Web do projeto Foco no Google Cloud (ver docs/PONTE.md).
+const CONFIG: { clienteId: string } = {
+  clienteId: '364362852689-i92kijeapvnm3i67lprd687jfv3etkpo.apps.googleusercontent.com',
+};
 export const CLIENTE_ID = CONFIG.clienteId;
 
 const ESCOPOS = [
