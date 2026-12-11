@@ -58,7 +58,9 @@ test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await page.getByLabel('Backup do app').fill(backup);
   await page.getByRole('button', { name: 'Trazer' }).click();
   await page.getByRole('button', { name: 'Trocar' }).click();
-  await expect(page.locator('.ponte-resultado').first()).toHaveText('Importado.');
+  await expect(page.locator('.cartao', { hasText: 'Trazer do app' }).locator('.ponte-resultado')).toHaveText(
+    'Importado.',
+  );
   await expect(page.locator('.ponte-resumo')).toContainText('1 tarefas');
 });
 
@@ -78,4 +80,11 @@ test('os dados ficam guardados depois de recarregar', async ({ page }) => {
   await page.waitForTimeout(500);
   await page.reload();
   await expect(page.locator('.ponte-resumo')).toContainText('1 hábitos');
+});
+
+test('é instalável: manifest e service worker registrados sem violar a CSP', async ({ page }) => {
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
+  await expect
+    .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration())))
+    .toBe(true);
 });

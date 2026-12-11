@@ -27,12 +27,15 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
+  // Site instalável: o manifest e o service worker (este com uma política Trusted Types própria).
+  "manifest-src 'self'",
+  "worker-src 'self'",
   // Drive e Agenda do Google (sincronia e leitura da agenda).
   "connect-src 'self' https://www.googleapis.com",
   "base-uri 'none'",
   "form-action 'none'",
   "require-trusted-types-for 'script'",
-  "trusted-types 'none'",
+  'trusted-types foco-sw',
 ].join('; ');
 
 function politicaDeSeguranca(): Plugin {
