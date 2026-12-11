@@ -9,6 +9,9 @@ import { loja } from '../dados/loja.ts';
 import { armazenamentoPersistente } from '../dados/armazem.ts';
 import { areaTexto, aviso, botao, cabecalhoTela, cartao, confirmar } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
+import { entrar, googleConfigurado, sair, tokenAtual } from '../servicos/google.ts';
+import { assinarSincronia, sincronizar, situacaoDaSincronia } from '../servicos/sincronia.ts';
+import { gravarPendentes } from '../dados/loja.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 
 const ROTULOS_RESUMO: Record<string, string> = {
@@ -158,6 +161,48 @@ function cartaoBackup(ctx: Contexto): HTMLElement {
   );
 }
 
+function textoSincronia(): string {
+  const s = situacaoDaSincronia();
+  if (s.rodando) return 'Sincronizando…';
+  if (s.erro) return s.erro;
+  if (s.ultima === null) return 'Ainda não sincronizou.';
+  const hora = new Date(s.ultima).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `Última sincronia às ${hora}. Sincroniza sozinho a cada mudança e a cada 5 minutos.`;
+}
+
+function acoesSincronia(redesenhar: () => void): HTMLElement {
+  if (!googleConfigurado()) {
+    return h('p', { class: 'secundario' }, 'Falta o ID do cliente OAuth do Google para ligar a sincronia.');
+  }
+  if (!tokenAtual()) {
+    return botao(
+      'Entrar com Google',
+      () => {
+        void gravarPendentes().then(entrar);
+      },
+      { variante: 'primario' },
+    );
+  }
+  return h(
+    'div',
+    { class: 'linha-acoes ponte-esquerda' },
+    botao('Sincronizar agora', () => void sincronizar(), { variante: 'primario' }),
+    botao('Sair da conta', () => {
+      sair();
+      redesenhar();
+    }),
+  );
+}
+
+function cartaoSincronia(redesenhar: () => void): HTMLElement {
+  return cartao(
+    'Sincronia pelo Google Drive',
+    h('p', { class: 'secundario' }, 'Os dados ficam numa pasta oculta do seu Drive, que só o Foco enxerga.'),
+    h('p', { class: 'ponte-resultado', attrs: { 'aria-live': 'polite' } }, textoSincronia()),
+    acoesSincronia(redesenhar),
+  );
+}
+
 function cartaoSituacao(): HTMLElement {
   const armazenamento = h('p', { class: 'secundario' }, 'Conferindo o armazenamento…');
   void armazenamentoPersistente().then((ok) => {
@@ -183,14 +228,18 @@ function cartaoSituacao(): HTMLElement {
 export const montar: MontarTela = (raiz, ctx) => {
   const corpo = h('div', { class: 'grade-2' });
   const desenhar = (): void => {
-    trocar(corpo, cartaoTrazer(ctx), cartaoLevar(), cartaoBackup(ctx), cartaoSituacao());
+    trocar(corpo, cartaoSincronia(desenhar), cartaoTrazer(ctx), cartaoLevar(), cartaoBackup(ctx), cartaoSituacao());
   };
   trocar(raiz, cabecalhoTela('Ponte com o app', 'O site e o app Foco conversam por aqui.'), corpo);
   desenhar();
-  const sair = loja.assinar(() => {
+  const sairLoja = loja.assinar(() => {
     const ativo = document.activeElement;
     if (ativo instanceof HTMLTextAreaElement || ativo instanceof HTMLInputElement) return;
     desenhar();
   });
-  return sair;
+  const pararSincronia = assinarSincronia(desenhar);
+  return () => {
+    sairLoja();
+    pararSincronia();
+  };
 };

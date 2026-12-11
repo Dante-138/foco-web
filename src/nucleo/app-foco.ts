@@ -328,10 +328,13 @@ export function lerBackupApp(entrada: string, gerarId: () => string): ResultadoB
 }
 
 // Texto que o app aceita em Ajustes > Restaurar: o estado com os extras de volta no lugar.
-export function gerarBackupApp(estado: EstadoApp): string {
+// O estado no formato plano do app: os extras de volta no lugar.
+export function planoApp(estado: EstadoApp): Record<string, unknown> {
   const { extras, ...resto } = estado;
-  return JSON.stringify({ ...extras, ...resto });
+  return { ...extras, ...resto };
 }
+
+export const gerarBackupApp = (estado: EstadoApp): string => JSON.stringify(planoApp(estado));
 
 export function resumoApp(
   estado: EstadoApp,

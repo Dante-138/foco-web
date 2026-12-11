@@ -6,6 +6,8 @@ import { carregar, gerarId, gravarPendentes, loja } from './dados/loja.ts';
 import { armazenamentoPersistente } from './dados/armazem.ts';
 import { iniciarLayout } from './layout.ts';
 import { iniciarAlarmes } from './servicos/alarmes.ts';
+import { capturarRetorno } from './servicos/google.ts';
+import { iniciarSincronia } from './servicos/sincronia.ts';
 import { aviso } from './ui/componentes.ts';
 import type { Contexto } from './telas/tipos.ts';
 
@@ -28,8 +30,11 @@ async function iniciar(): Promise<void> {
     aviso('Não consegui salvar no navegador. Exporte um backup em "Ponte com o app".');
   });
   await carregar();
+  const voltaDoGoogle = capturarRetorno();
   iniciarLayout(raiz, ctx);
   iniciarAlarmes(ctx);
+  iniciarSincronia();
+  if (voltaDoGoogle) aviso(voltaDoGoogle);
   // Grava o pendente ao esconder a aba (mais confiável que pagehide no celular) e ao sair.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void gravarPendentes();
