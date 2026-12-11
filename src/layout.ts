@@ -64,6 +64,39 @@ function navegacao(menu: Menu, classe: string): HTMLElement {
   );
 }
 
+// Celular e janela estreita: o menu abre por cima da tela, com um véu que fecha ao tocar.
+function menuMovel(lateral: HTMLElement): {
+  veu: HTMLElement;
+  alternar: HTMLButtonElement;
+  abrirMenu: (aberto: boolean) => void;
+} {
+  const veu = h('div', { class: 'veu' });
+  const alternar = h(
+    'button',
+    {
+      class: 'botao-icone menu-movel',
+      attrs: { type: 'button', 'aria-label': 'Abrir menu', 'aria-expanded': 'false' },
+    },
+    icone('menu'),
+  );
+  const abrirMenu = (aberto: boolean): void => {
+    lateral.classList.toggle('aberta', aberto);
+    document.body.classList.toggle('menu-aberto', aberto);
+    alternar.setAttribute('aria-expanded', String(aberto));
+    alternar.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
+  };
+  alternar.addEventListener('click', () => {
+    abrirMenu(!lateral.classList.contains('aberta'));
+  });
+  veu.addEventListener('click', () => {
+    abrirMenu(false);
+  });
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape') abrirMenu(false);
+  });
+  return { veu, alternar, abrirMenu };
+}
+
 export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
   const area = h('main', { class: 'tela', attrs: { id: 'tela', tabindex: '-1' } });
   const data = h('p', { class: 'lateral-data' });
@@ -86,16 +119,8 @@ export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
       h('p', { class: 'lateral-versao' }, `v${__VERSAO__} · ${__COMMIT__}`),
     ),
   );
-  const alternar = h(
-    'button',
-    {
-      class: 'botao-icone menu-movel',
-      attrs: { type: 'button', 'aria-label': 'Abrir menu' },
-      on: { click: () => lateral.classList.toggle('aberta') },
-    },
-    icone('menu'),
-  );
-  trocar(raiz, h('div', { class: 'casca' }, lateral, h('div', { class: 'conteudo' }, alternar, area)));
+  const { veu, alternar, abrirMenu } = menuMovel(lateral);
+  trocar(raiz, h('div', { class: 'casca' }, lateral, veu, h('div', { class: 'conteudo' }, alternar, area)));
 
   let limpar: () => void = () => undefined;
   const mostrar = (): void => {
@@ -106,7 +131,7 @@ export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
     for (const item of lateral.querySelectorAll<HTMLAnchorElement>('.nav-item')) {
       item.toggleAttribute('aria-current', item.dataset['rota'] === rota.item);
     }
-    lateral.classList.remove('aberta');
+    abrirMenu(false);
     document.title = `${rota.titulo} · Foco`;
     limpar = rota.montar(area, ctx);
   };
