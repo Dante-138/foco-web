@@ -1,0 +1,90 @@
+name: Release
+
+# A cada merge na main, o release-please lê os commits (Conventional Commits) e
+# mantém um PR "chore: release x.y.z" com a versão nova e o CHANGELOG. Quando
+# esse PR é mesclado, ele cria a tag e a release, e este workflow anexa o build
+# com uma atestação de proveniência (SLSA): prova assinada de que aquele arquivo
+# saiu deste workflow, deste commit. Conferir: gh attestation verify <arquivo> --repo <dono/repo>
+#
+# Precisa do secret RELEASE_TOKEN (token fino, só deste repositório, com
+# Contents e Pull requests em leitura e escrita). Com o GITHUB_TOKEN padrão, o CI
+# do PR de release fica esperando alguém aprovar a execução à mão, e a tag criada
+# não dispara workflow nenhum. Sem o secret, o workflow só avisa e termina verde.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # criar a tag, a release e anexar o build
+      pull-requests: write # abrir e atualizar o PR de release
+      id-token: write # assinar a atestação de proveniência (OIDC)
+      attestations: write # gravar a atestação
+      artifact-metadata: write # registrar o artefato atestado
+    steps:
+      - name: Conferir o token de release
+        id: token
+        env:
+          TEM_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+        run: |
+          echo "existe=$TEM_TOKEN" >> "$GITHUB_OUTPUT"
+          if [ "$TEM_TOKEN" != "true" ]; then
+            echo "::notice::Secret RELEASE_TOKEN ausente: release automática desligada (ver guias/09-releases-e-versao.md)."
+          fi
+
+      - name: Atualizar o PR de release ou publicar a release
+        id: release
+        if: steps.token.outputs.existe == 'true'
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.release.outputs.release_created == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.release.outputs.release_created == 'true'
+        # Sem cache: o build que vai para a release não pode reaproveitar um cache
+        # que um PR pode ter escrito (envenenamento de cache).
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # O build roda sem token: nenhum código de dependência ou de build vê o
+      # RELEASE_TOKEN. Só o passo de upload, que roda apenas o gh, recebe o token.
+      - name: Montar o pacote da release
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          tar -czf "app-$TAG.tar.gz" -C dist .
+
+      - name: Atestar a proveniência (SLSA)
+        if: steps.release.outputs.release_created == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: app-${{ steps.release.outputs.tag_name }}.tar.gz
+
+      - name: Anexar o pacote à release
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh release upload "$TAG" "app-$TAG.tar.gz"
