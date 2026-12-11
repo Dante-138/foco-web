@@ -200,8 +200,16 @@ a {
   outline: none;
 }
 
-.menu-movel {
+.menu-movel,
+.veu {
   display: none;
+}
+
+.veu {
+  position: fixed;
+  z-index: 15;
+  inset: 0;
+  background: rgb(0 0 0 / 55%);
 }
 
 @media (max-width: 860px) {
@@ -225,7 +233,24 @@ a {
 
   .menu-movel {
     display: inline-grid;
-    margin: 12px 0 0 12px;
+    position: fixed;
+    z-index: 30;
+    top: 10px;
+    left: 10px;
+    background: var(--sup-2);
+    border: 1px solid var(--linha-forte);
+  }
+
+  .menu-aberto .menu-movel {
+    left: calc(var(--lateral) + 10px);
+  }
+
+  .menu-aberto .veu {
+    display: block;
+  }
+
+  .tela {
+    padding-top: 64px;
   }
 }
 
