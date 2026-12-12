@@ -37,6 +37,26 @@ describe('comandos', () => {
     expect(resultados(consulta, destinos)).toEqual([expect.objectContaining({ tipo, texto })]);
   });
 
+  it('espaços nas pontas não entram no texto nem escondem o prefixo', () => {
+    expect(resultados('  habi  ', destinos).map((r) => ('texto' in r ? r.texto : null))).toEqual([
+      null,
+      'habi',
+      'habi',
+      'habi',
+    ]);
+    expect(resultados('  t Pagar  ', destinos)).toEqual([
+      { tipo: 'tarefa', rotulo: 'Criar tarefa: Pagar', texto: 'Pagar' },
+    ]);
+  });
+
+  it('letra solta no meio do texto não vira prefixo', () => {
+    expect(resultados('ler n livros', destinos).map((r) => r.rotulo)).toEqual([
+      'Criar tarefa: ler n livros',
+      'Criar tarefa para hoje: ler n livros',
+      'Criar nota: ler n livros',
+    ]);
+  });
+
   it('letra sem espaço não é prefixo', () => {
     expect(resultados('notas', destinos)[0]).toEqual({ tipo: 'ir', rotulo: 'Ir para Notas', destino: 'notas' });
   });

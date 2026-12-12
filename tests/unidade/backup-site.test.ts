@@ -25,6 +25,7 @@ describe('gerarBackupSite', () => {
   it('grava formato, versão, instante e as duas partes', () => {
     const dados = JSON.parse(gerarBackupSite({ app, web }, 1234)) as Record<string, unknown>;
     expect(dados['formato']).toBe(FORMATO_BACKUP_SITE);
+    expect(dados['formato']).toBe('foco-web-backup');
     expect(dados['versao']).toBe(VERSAO_BACKUP_SITE);
     expect(dados['exportadoEm']).toBe(1234);
     expect(dados['web']).toEqual(web);
@@ -61,6 +62,10 @@ describe('lerBackupSite', () => {
     ['{nao e json', 'ilegivel'],
     ['[1,2]', 'ilegivel'],
     ['"texto"', 'ilegivel'],
+    ['null', 'ilegivel'],
+    ['{"formato":"outro","web":{"notas":[]}}', 'nao-e-backup'],
+    ['{"web":{"notas":[]}}', 'nao-e-backup'],
+    [`{"formato":"${FORMATO_BACKUP_SITE}","app":null,"web":null}`, 'nao-e-backup'],
     ['{"formato":"outro","web":{}}', 'nao-e-backup'],
     [`{"formato":"${FORMATO_BACKUP_SITE}","versao":1}`, 'nao-e-backup'],
     [`{"formato":"${FORMATO_BACKUP_SITE}","versao":1,"app":[],"web":"x"}`, 'nao-e-backup'],
@@ -77,6 +82,31 @@ describe('lerBackupSite', () => {
     expect(lerBackupSite(semVersao, gerarId)).toEqual({ ok: true, app: null, web: estadoWebVazio() });
   });
 
+  it('lê o formato gravado como foco-web-backup', () => {
+    const lido = lerBackupSite('{"formato":"foco-web-backup","web":{"notas":[]}}', gerarId);
+    expect(lido).toEqual({ ok: true, app: null, web: estadoWebVazio() });
+  });
+
+  it('versão que não é número não bloqueia a leitura', () => {
+    const doBackup = `{"formato":"${FORMATO_BACKUP_SITE}","versao":"9","web":{"notas":[]}}`;
+    expect(lerBackupSite(doBackup, gerarId)).toEqual({ ok: true, app: null, web: estadoWebVazio() });
+    const doApp = `{"formato":"${FORMATO_BACKUP_SITE}","app":{"versao":"99","tarefas":[]}}`;
+    expect(lerBackupSite(doApp, gerarId)).toEqual({ ok: true, app: estadoAppVazio(gerarId), web: null });
+  });
+
+  it.each(['rotinas', 'habitos', 'listas', 'tarefas'])('uma parte do app só com %s conta', (colecao) => {
+    const lido = lerBackupSite(`{"formato":"${FORMATO_BACKUP_SITE}","app":{"${colecao}":[]}}`, gerarId);
+    expect(lido).toEqual({ ok: true, app: estadoAppVazio(gerarId), web: null });
+  });
+
+  it.each(['notas', 'eventos', 'diario', 'metas', 'revisoes', 'alarmes', 'sessoesFoco', 'visao'])(
+    'uma parte do site só com %s conta',
+    (colecao) => {
+      const lido = lerBackupSite(`{"formato":"${FORMATO_BACKUP_SITE}","web":{"${colecao}":null}}`, gerarId);
+      expect(lido).toEqual({ ok: true, app: null, web: estadoWebVazio() });
+    },
+  );
+
   it('parte vazia ou sem coleção conhecida não conta (não zera os dados)', () => {
     const soVazias = `{"formato":"${FORMATO_BACKUP_SITE}","app":{},"web":{}}`;
     expect(lerBackupSite(soVazias, gerarId)).toEqual({ ok: false, motivo: 'nao-e-backup' });
@@ -87,6 +117,11 @@ describe('lerBackupSite', () => {
   });
 
   it('tem mensagem para todo motivo', () => {
-    expect(Object.keys(MENSAGEM_MOTIVO).sort()).toEqual(['ilegivel', 'nao-e-backup', 'vazio', 'versao-mais-nova']);
+    expect(MENSAGEM_MOTIVO).toEqual({
+      vazio: 'Nada foi colado.',
+      ilegivel: 'O texto não é um JSON válido.',
+      'nao-e-backup': 'Esse texto não é um backup do Foco.',
+      'versao-mais-nova': 'Esse backup veio de uma versão mais nova. Atualize o app ou o site antes.',
+    });
   });
 });

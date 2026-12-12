@@ -90,6 +90,23 @@ describe('cadastro', () => {
     expect(habitoDe(comHabito({ cor: 'verde' })).cor).toBe('verde');
   });
 
+  it('camposPadrao entrega o formulário em branco', () => {
+    expect(camposPadrao()).toEqual({
+      nome: '',
+      cor: 'azul',
+      tipo: 'simnao',
+      unidade: '',
+      meta: 1,
+      diasDaSemana: [0, 1, 2, 3, 4, 5, 6],
+      lembrete: '',
+    });
+  });
+
+  it('o corte no limite não deixa espaço no fim do nome', () => {
+    const h = habitoDe(comHabito({ nome: `${'x'.repeat(59)} y` }));
+    expect(h.nome).toBe('x'.repeat(59));
+  });
+
   it('simnao descarta unidade e meta', () => {
     const h = habitoDe(comHabito({ tipo: 'simnao', unidade: 'kg', meta: 5 }));
     expect(h).toMatchObject({ unidade: null, meta: null });
@@ -205,6 +222,7 @@ describe('marcações', () => {
     expect(definirValor(e1, 'h1', HOJE, null).registros).toEqual({});
     expect(definirValor(e1, 'h1', HOJE, -1).registros).toEqual({});
     expect(definirValor(e1, 'h1', HOJE, Number.NaN).registros).toEqual({});
+    expect(definirValor(e1, 'h1', HOJE, Number.POSITIVE_INFINITY).registros).toEqual({});
   });
 
   it('definirValor ignora hábito sim ou não e id desconhecido', () => {
@@ -218,6 +236,8 @@ describe('marcações', () => {
     expect(e1.notasHabito['h1']?.[HOJE]).toBe('n'.repeat(300));
     const e2 = definirNota(e1, 'h1', HOJE, '   ');
     expect(e2.notasHabito).toEqual({});
+    const corte = definirNota(comHabito(), 'h1', HOJE, `${'n'.repeat(299)} z`);
+    expect(corte.notasHabito['h1']?.[HOJE]).toBe('n'.repeat(299));
     const e = comHabito();
     expect(definirNota(e, 'x', HOJE, 'a')).toBe(e);
   });
@@ -258,6 +278,7 @@ describe('dia, pausa e situação', () => {
     expect(cumprido(num, 4)).toBe(true);
     expect(cumprido(num, 3.9)).toBe(false);
     expect(cumprido(num, 'feito')).toBe(false);
+    expect(cumprido(num, '9' as unknown as Registro)).toBe(false); // texto nunca cumpre, mesmo que pareça número
     expect(cumprido(util, 'feito')).toBe(true);
     expect(cumprido(util, 'pulado')).toBe(false);
     expect(cumprido(util, undefined)).toBe(false);
@@ -335,6 +356,41 @@ describe('sequências', () => {
   it('ignora registros depois do dia consultado', () => {
     const registro = reg({ '2026-12-09': 'feito', '2026-12-20': 'feito' });
     expect(sequencias(diario, registro, '2026-12-10', SEM_PAUSAS)).toEqual({ atual: 1, melhor: 1 });
+  });
+});
+
+describe('ordem e limite dos registros', () => {
+  const diario = habitoDe(comHabito());
+
+  it('sequencias ordena os dias, seja qual for a ordem em que o mapa foi montado', () => {
+    const registro = reg({ '2026-12-10': 'feito', '2026-12-05': 'feito', '2026-12-04': 'feito' });
+    expect(sequencias(diario, registro, HOJE, SEM_PAUSAS)).toEqual({ atual: 1, melhor: 2 });
+  });
+
+  it('sequencias ignora registros depois do dia pedido', () => {
+    const registro = reg({
+      '2026-12-09': 'feito',
+      '2026-12-10': 'feito',
+      '2026-12-12': 'feito',
+      '2026-12-13': 'feito',
+      '2026-12-14': 'feito',
+    });
+    expect(sequencias(diario, registro, HOJE, SEM_PAUSAS)).toEqual({ atual: 2, melhor: 2 });
+  });
+
+  it('pontuacao ordena os dias, seja qual for a ordem em que o mapa foi montado', () => {
+    const registro = reg({ '2026-12-10': 'feito', '2026-12-07': 'feito' });
+    expect(pontuacao(diario, registro, HOJE, SEM_PAUSAS)).toBeCloseTo((1 - P) * P ** 2 * P + (1 - P), 10);
+  });
+
+  it('pontuacao ignora registros depois do dia pedido', () => {
+    const registro = reg({ '2026-12-10': 'feito', '2026-12-12': 'feito' });
+    expect(pontuacao(diario, registro, HOJE, SEM_PAUSAS)).toBeCloseTo(1 - P, 10);
+  });
+
+  it('taxaRecente parte do registro mais antigo, não do primeiro inserido', () => {
+    const registro = reg({ '2026-12-10': 'feito', '2026-12-08': 'feito' });
+    expect(taxaRecente(diario, registro, { hoje: HOJE, pausas: SEM_PAUSAS })).toBe(67); // 8, 9 e 10: 2 de 3
   });
 });
 
@@ -433,6 +489,12 @@ describe('grade e resumos', () => {
     expect(semanas[0]?.[6]).toBe('2026-12-06');
     expect(semanas[1]?.[0]).toBe('2026-12-07');
     expect(semanas[1]?.[6]).toBe('2026-12-13');
+  });
+
+  it('semanasDoMapa recua uma semana por coluna a partir da semana de hoje', () => {
+    const semanas = semanasDoMapa(HOJE, 3);
+    expect(semanas.map((s) => s[0])).toEqual(['2026-11-23', '2026-11-30', '2026-12-07']);
+    expect(semanas[0]?.[6]).toBe('2026-11-29');
   });
 
   it('resumoDoDia conta feitos e o que ainda é devido hoje', () => {

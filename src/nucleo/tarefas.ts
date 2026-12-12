@@ -156,7 +156,6 @@ const semAcento = (texto: string): string => texto.normalize('NFD').replace(/[̀
 // Busca por texto no título, nas notas e nas subtarefas, sem diferenciar acento nem caixa.
 export function buscarTarefas(tarefas: readonly Tarefa[], consulta: string): Tarefa[] {
   const termo = semAcento(consulta.trim());
-  if (termo === '') return [...tarefas];
   return tarefas.filter((t) =>
     [t.titulo, t.notas, ...t.subtarefas.map((s) => s.titulo)].some((campo) => semAcento(campo).includes(termo)),
   );
@@ -164,21 +163,16 @@ export function buscarTarefas(tarefas: readonly Tarefa[], consulta: string): Tar
 
 // ---------------------------------------------------------------- ordem e grupos
 
-function porHora(a: Tarefa, b: Tarefa): number {
-  if (a.hora !== null && b.hora !== null) return a.hora.localeCompare(b.hora);
-  if (a.hora !== null) return -1;
-  if (b.hora !== null) return 1;
-  return 0;
-}
+// Quem tem valor vem antes de quem não tem; entre dois valores, a ordem de texto.
+const semValor = (v: string | null): number => Number(v === null);
+const porTexto = (x: string | null, y: string | null): number =>
+  semValor(x) - semValor(y) || (x ?? '').localeCompare(y ?? '');
+
+const porHora = (a: Tarefa, b: Tarefa): number => porTexto(a.hora, b.hora);
 
 // Com prazo primeiro (o mais próximo no topo, horário no mesmo dia), depois as sem data.
 export function porPrazo(a: Tarefa, b: Tarefa): number {
-  if (a.prazo !== null && b.prazo !== null) {
-    return a.prazo.localeCompare(b.prazo) || porHora(a, b) || a.criadaEm - b.criadaEm;
-  }
-  if (a.prazo !== null) return -1;
-  if (b.prazo !== null) return 1;
-  return a.criadaEm - b.criadaEm;
+  return porTexto(a.prazo, b.prazo) || porHora(a, b) || a.criadaEm - b.criadaEm;
 }
 
 const alfabetica = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
@@ -236,8 +230,7 @@ function mudarTarefa(estado: EstadoApp, id: string, mudar: (t: Tarefa) => Tarefa
   );
 }
 
-const listaExiste = (estado: EstadoApp, id: string | undefined): id is string =>
-  id !== undefined && estado.listas.some((l) => l.id === id);
+const listaExiste = (estado: EstadoApp, id: string | undefined): id is string => estado.listas.some((l) => l.id === id);
 
 // Prazo, hora, repetição e avisos só existem juntos: sem prazo, os outros somem.
 function normalizarPrazo(t: Tarefa): Tarefa {
@@ -254,7 +247,7 @@ function normalizarPrazo(t: Tarefa): Tarefa {
 export function criarTarefa(estado: EstadoApp, nova: NovaTarefa, agora: number): EstadoApp {
   const titulo = aparar(nova.titulo, LIMITE_TITULO);
   if (titulo === '' || tarefaPorId(estado, nova.id)) return estado;
-  const prazo = nova.prazo !== undefined && ehDataIso(nova.prazo) ? nova.prazo : null;
+  const prazo = ehDataIso(nova.prazo) ? nova.prazo : null;
   const listaPadrao = estado.listas.find((l) => l.id === estado.listaAtiva) ?? estado.listas[0];
   const tarefa = normalizarPrazo({
     id: nova.id,
@@ -277,8 +270,7 @@ export function criarTarefa(estado: EstadoApp, nova: NovaTarefa, agora: number):
 export function editarTarefa(estado: EstadoApp, id: string, mudanca: MudancaTarefa): EstadoApp {
   return mudarTarefa(estado, id, (t) => {
     const titulo = mudanca.titulo === undefined ? '' : aparar(mudanca.titulo, LIMITE_TITULO);
-    const prazo =
-      mudanca.prazo === undefined || (mudanca.prazo !== null && !ehDataIso(mudanca.prazo)) ? t.prazo : mudanca.prazo;
+    const prazo = mudanca.prazo !== null && !ehDataIso(mudanca.prazo) ? t.prazo : mudanca.prazo;
     return normalizarPrazo({
       ...t,
       titulo: titulo === '' ? t.titulo : titulo,

@@ -12,8 +12,9 @@ export interface DadosEntrada {
   humor: number | null;
 }
 
+// Number.isInteger não converte: null não passa, então não precisa de checagem à parte.
 const humorValido = (humor: number | null): number | null =>
-  humor !== null && Number.isInteger(humor) && humor >= 1 && humor <= 5 ? humor : null;
+  Number.isInteger(humor) && Number(humor) >= 1 && Number(humor) <= 5 ? humor : null;
 
 const semConteudo = (dados: DadosEntrada): boolean =>
   dados.entregue.trim() === '' && dados.otimizado.trim() === '' && dados.texto.trim() === '' && dados.humor === null;
@@ -47,7 +48,8 @@ export function salvarEntrada(estado: EstadoWeb, dia: DataIso, dados: DadosEntra
   return { ...estado, diario: { ...estado.diario, [dia]: { dia, ...limpos, editadaEm: agora } } };
 }
 
-const maisRecenteAntes = (a: EntradaDiario, b: EntradaDiario): number => (a.dia < b.dia ? 1 : -1);
+// Datas ISO ordenam como texto; o dia é a chave do mapa, então duas entradas nunca empatam.
+const maisRecenteAntes = (a: EntradaDiario, b: EntradaDiario): number => b.dia.localeCompare(a.dia);
 
 // As entradas com conteúdo, da mais recente para a mais antiga.
 export function entradasRecentes(estado: EstadoWeb, limite: number): EntradaDiario[] {
@@ -60,9 +62,8 @@ export const normalizar = (texto: string): string => texto.normalize('NFD').repl
 // Todas as palavras da consulta precisam aparecer em algum campo da entrada. Consulta vazia
 // devolve tudo.
 export function buscarEntradas(estado: EstadoWeb, consulta: string, limite: number): EntradaDiario[] {
-  const termos = normalizar(consulta)
-    .split(/\s+/)
-    .filter((t) => t !== '');
+  // Termo vazio (espaço sobrando) está em qualquer texto e não restringe nada.
+  const termos = normalizar(consulta).split(/\s/);
   return Object.values(estado.diario)
     .filter(temConteudo)
     .filter((e) => {

@@ -113,6 +113,13 @@ describe('ocorrenciasNoIntervalo', () => {
     const r = ocorrenciasNoIntervalo([tarde, manha, dia, antes], '2026-12-01', '2026-12-31');
     expect(r.map((o) => o.evento.id)).toEqual(['d', 'c', 'b', 'a']);
   });
+
+  test('dia inteiro vem antes até de um evento que começa à meia-noite', () => {
+    const meiaNoite = evento({ id: 'm', titulo: 'Meia-noite', inicio: '00:00', fim: null });
+    const dia = evento({ id: 'c', titulo: 'Dia', inicio: null, fim: null });
+    const r = ocorrenciasNoIntervalo([meiaNoite, dia], '2026-12-01', '2026-12-31');
+    expect(r.map((o) => o.evento.id)).toEqual(['c', 'm']);
+  });
 });
 
 describe('validarEvento', () => {
@@ -273,7 +280,17 @@ describe('itens da agenda', () => {
       local: '',
       cor: null,
     });
-    expect(itens[2]).toMatchObject({ tipo: 'rotina', id: 'r1', itemId: 'i1', hora: '07:00', cor: null });
+    expect(itens[2]).toEqual({
+      tipo: 'rotina',
+      id: 'r1',
+      itemId: 'i1',
+      titulo: 'Alongar',
+      data: '2026-12-10',
+      hora: '07:00',
+      fim: null,
+      local: '',
+      cor: null,
+    });
   });
 
   test('tarefa feita, sem prazo ou de outro dia não aparece; rotina só nos seus dias', () => {
