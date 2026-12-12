@@ -95,6 +95,26 @@ async function esperarWorkerAtivo(page: Page): Promise<void> {
     .toBe('activated');
 }
 
+// Espera o worker assentar o que estava gravando (sem espera fixa): pede um arquivo que ele guarda
+// depois de responder e espera a cópia aparecer. Não é garantia formal de ordem (cada gravação do
+// worker corre por conta própria), mas a gravação de antes foi pedida uma ida à rede mais cedo.
+async function esperarGravacoes(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const cache = await caches.open('foco-web-v1');
+    await cache.delete('./icone-512.png', { ignoreVary: true });
+    // O corpo é lido até o fim: pedido pela metade seria abortado na navegação seguinte.
+    await (await fetch('./icone-512.png')).arrayBuffer();
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const cache = await caches.open('foco-web-v1');
+        return Boolean(await cache.match('./icone-512.png', { ignoreVary: true }));
+      }),
+    )
+    .toBe(true);
+}
+
 test('é instalável: manifest e service worker registrados sem violar a CSP', async ({ page }) => {
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
   await esperarWorkerAtivo(page);
@@ -166,7 +186,9 @@ test('versão nova troca a cópia inteira: a página, os arquivos dela e a saíd
   await page.reload();
   const html = await (await request.get('./index.html')).text();
   const arquivos = Array.from(html.matchAll(/(?:src|href)="(\.\/[^"]*)"/g), (achado) => achado[1] ?? '');
-  // Versão velha de mentira: página que aponta um arquivo antigo, guardado com Vary.
+  // Versão velha de mentira: página que aponta um arquivo antigo. O arquivo fica guardado como o
+  // navegador guarda um módulo: o pedido leva o cabeçalho que o Vary da resposta cita, e apagar
+  // pelo endereço só casa com ele ignorando o Vary.
   await page.evaluate(async () => {
     const cache = await caches.open('foco-web-v1');
     const cabecalhos = { 'content-type': 'text/html', vary: 'Origin' };
@@ -174,7 +196,10 @@ test('versão nova troca a cópia inteira: a página, os arquivos dela e a saíd
       './index.html',
       new Response('<script type="module" src="./assets/velho-000.js"></script>', { headers: cabecalhos }),
     );
-    await cache.put('./assets/velho-000.js', new Response('velho', { headers: { vary: 'Origin' } }));
+    await cache.put(
+      new Request('./assets/velho-000.js', { headers: { 'x-versao': 'velha' } }),
+      new Response('velho', { headers: { vary: 'x-versao' } }),
+    );
   });
   await page.reload();
   const estado = () =>
@@ -205,6 +230,8 @@ test('versão nova troca a cópia inteira: a página, os arquivos dela e a saíd
 test('abrir um arquivo que não é a página não estraga a cópia', async ({ page, context }) => {
   await esperarWorkerAtivo(page);
   await page.goto('./icone-192.png');
+  // O worker decide o que guardar depois de entregar a resposta: espera ele assentar.
+  await esperarGravacoes(page);
   await context.setOffline(true);
   try {
     await page.goto('./');
@@ -212,6 +239,22 @@ test('abrir um arquivo que não é a página não estraga a cópia', async ({ pa
   } finally {
     await context.setOffline(false);
   }
+});
+
+test('buscar o index.html por fetch não mexe na página guardada: só a troca a grava', async ({ page }) => {
+  await esperarWorkerAtivo(page);
+  // Página guardada de mentira: se o worker gravasse a resposta de um fetch comum, ela sumiria.
+  await page.evaluate(async () => {
+    const cache = await caches.open('foco-web-v1');
+    await cache.put('./index.html', new Response('marcador', { headers: { 'content-type': 'text/html' } }));
+    await (await fetch('./index.html')).text();
+  });
+  await esperarGravacoes(page);
+  const guardada = await page.evaluate(async () => {
+    const cache = await caches.open('foco-web-v1');
+    return (await cache.match('./index.html', { ignoreVary: true }))?.text();
+  });
+  expect(guardada).toBe('marcador');
 });
 
 test('a navegação revalida a página na rede em vez de aceitar a cópia do cache HTTP', async ({ page, context }) => {
