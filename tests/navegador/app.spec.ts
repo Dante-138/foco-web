@@ -110,6 +110,25 @@ test('no celular a lateral fechada não recebe foco e o Mais a abre e fecha', as
   await expect(itens.first()).toBeHidden();
 });
 
+test('no celular o Mais leva o foco para dentro do menu e fechar o devolve ao Mais', async ({ page }) => {
+  const mais = page.getByRole('button', { name: 'Mais', exact: true });
+  const focoNaLateral = page.locator('.lateral :focus');
+  await mais.focus();
+  await page.keyboard.press('Enter');
+  await expect(mais).toHaveAttribute('aria-expanded', 'true');
+  await expect(focoNaLateral).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+  // Escolher uma seção no menu também o fecha, e o foco não fica num link escondido.
+  await page.keyboard.press('Enter');
+  await expect(focoNaLateral).toHaveCount(1);
+  await page.locator('.lateral .nav-item[data-rota="tarefas"]').click();
+  await expect(page).toHaveURL(/#tarefas$/);
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+});
+
 test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await page.goto('./#ponte');
   const backup = JSON.stringify({

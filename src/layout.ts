@@ -81,9 +81,16 @@ function menuMovel(lateral: HTMLElement): {
     h('span', { class: 'aba-rotulo' }, 'Mais'),
   );
   const abrirMenu = (aberto: boolean): void => {
+    const estavaAberto = lateral.classList.contains('aberta');
+    // Fechada, a lateral some (e o que estiver com o foco dentro dela o perde): o foco volta ao "Mais".
+    const devolverFoco = estavaAberto && !aberto && lateral.contains(document.activeElement);
     lateral.classList.toggle('aberta', aberto);
     document.body.classList.toggle('menu-aberto', aberto);
     alternar.setAttribute('aria-expanded', String(aberto));
+    // Ao abrir, o foco entra no menu: ele vem antes da barra de abas na página, e o Tab a partir do
+    // "Mais" não chegaria nele.
+    if (aberto && !estavaAberto) lateral.querySelector<HTMLElement>('a, button')?.focus({ preventScroll: true });
+    if (devolverFoco) alternar.focus({ preventScroll: true });
   };
   alternar.addEventListener('click', () => {
     abrirMenu(!lateral.classList.contains('aberta'));
