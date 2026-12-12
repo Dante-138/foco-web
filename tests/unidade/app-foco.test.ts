@@ -214,6 +214,9 @@ describe('sanearApp: rotinas', () => {
       rotinaDoDiaEm: '2026-12-10',
     });
     expect(sanear({ rotinas, rotinaAtiva: 'r-sumiu' }).estado.rotinaAtiva).toBeNull();
+    const duas = [{ id: 'r1' }, { id: 'r2' }];
+    expect(sanear({ rotinas: duas, rotinaAtiva: 'r2' }).estado.rotinaAtiva).toBe('r2');
+    expect(sanear({ rotinas: duas, rotinaAtiva: 'r1' }).estado.rotinaAtiva).toBe('r1');
     expect(sanear({ rotinaAtiva: '', rotinaDoDiaEm: '2026-02-30' }).estado).toMatchObject({
       rotinaAtiva: null,
       rotinaDoDiaEm: null,
@@ -438,6 +441,7 @@ describe('sanearApp: tarefas', () => {
     expect(rep({ cada: 100, unidade: 'dia' })).toBeNull();
     expect(rep({ cada: 1.5, unidade: 'dia' })).toBeNull();
     expect(rep({ cada: 'x', unidade: 'dia' })).toBeNull();
+    expect(rep({ cada: '3', unidade: 'dia' })).toBeNull();
     expect(rep({ cada: 1e15, unidade: 'dia' })).toBeNull();
     expect(rep({ cada: 1, unidade: 'x' })).toBeNull();
     expect(rep({ unidade: 'ano' })).toBeNull();
@@ -466,6 +470,11 @@ describe('sanearApp: tarefas', () => {
 });
 
 describe('sanearApp: registros, notas e pausas', () => {
+  test('registro em texto, mesmo numérico, é recusado', () => {
+    const { estado } = sanear({ registros: { h1: { '2026-12-10': '5', '2026-12-09': '0', '2026-12-08': 5 } } });
+    expect(estado.registros).toEqual({ h1: { '2026-12-08': 5 } });
+  });
+
   test('registros: feito, pulado e números não negativos em dias válidos', () => {
     const { estado } = sanear({
       registros: {

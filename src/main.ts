@@ -47,4 +47,40 @@ async function iniciar(): Promise<void> {
   }
 }
 
+// Site instalável e que abre sem internet. Com Trusted Types obrigatório, o endereço do service
+// worker passa por uma política que só aceita o próprio sw.js. O navegador entrega um
+// TrustedScriptURL, que o register aceita no lugar de string: o tipo abaixo declara só isso.
+interface FabricaTT {
+  createPolicy: (
+    nome: string,
+    regras: { createScriptURL: (url: string) => string },
+  ) => {
+    createScriptURL: (url: string) => string;
+  };
+}
+declare global {
+  interface Window {
+    trustedTypes?: FabricaTT;
+  }
+}
+
+function registrarServiceWorker(): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  try {
+    const politica = window.trustedTypes?.createPolicy('foco-sw', {
+      createScriptURL: (url) => {
+        if (url !== './sw.js') throw new TypeError(`Service worker recusado: ${url}`);
+        return url;
+      },
+    });
+    const endereco = politica ? politica.createScriptURL('./sw.js') : './sw.js';
+    navigator.serviceWorker.register(endereco).catch((erro: unknown) => {
+      console.warn('Service worker não registrado', erro);
+    });
+  } catch (erro) {
+    console.warn('Service worker não registrado', erro);
+  }
+}
+
 void iniciar();
+registrarServiceWorker();

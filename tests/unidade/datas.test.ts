@@ -69,7 +69,7 @@ describe('ehDataIso', () => {
     expect(ehDataIso(v)).toBe(false);
   });
 
-  test.each([20261210, null, undefined, {}, [], true, new Date(0)])('recusa não texto %j', (v) => {
+  test.each([20261210, null, undefined, {}, [], true, new Date(0), ['2026-12-10']])('recusa não texto %j', (v) => {
     expect(ehDataIso(v)).toBe(false);
   });
 });
@@ -86,7 +86,7 @@ describe('ehHora', () => {
     },
   );
 
-  test.each([900, null, undefined, {}, [], false])('recusa não texto %j', (v) => {
+  test.each([900, null, undefined, {}, [], false, ['09:00']])('recusa não texto %j', (v) => {
     expect(ehHora(v)).toBe(false);
   });
 });

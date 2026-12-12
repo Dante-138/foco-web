@@ -72,19 +72,25 @@ function menuMovel(lateral: HTMLElement): {
   abrirMenu: (aberto: boolean) => void;
 } {
   const veu = h('div', { class: 'veu' });
+  // No celular, o "Mais" da barra de abas abre o menu com as outras seções. Sem aria-label: o
+  // nome acessível é o texto visível, e o aria-expanded diz se o menu está aberto.
   const alternar = h(
     'button',
-    {
-      class: 'botao-icone menu-movel',
-      attrs: { type: 'button', 'aria-label': 'Abrir menu', 'aria-expanded': 'false' },
-    },
-    icone('menu'),
+    { class: 'aba-item', attrs: { type: 'button', 'aria-expanded': 'false' } },
+    h('span', { class: 'pilula' }, icone('menu')),
+    h('span', { class: 'aba-rotulo' }, 'Mais'),
   );
   const abrirMenu = (aberto: boolean): void => {
+    const estavaAberto = lateral.classList.contains('aberta');
+    // Fechada, a lateral some (e o que estiver com o foco dentro dela o perde): o foco volta ao "Mais".
+    const devolverFoco = estavaAberto && !aberto && lateral.contains(document.activeElement);
     lateral.classList.toggle('aberta', aberto);
     document.body.classList.toggle('menu-aberto', aberto);
     alternar.setAttribute('aria-expanded', String(aberto));
-    alternar.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
+    // Ao abrir, o foco entra no menu: ele vem antes da barra de abas na página, e o Tab a partir do
+    // "Mais" não chegaria nele.
+    if (aberto && !estavaAberto) lateral.querySelector<HTMLElement>('a, button')?.focus({ preventScroll: true });
+    if (devolverFoco) alternar.focus({ preventScroll: true });
   };
   alternar.addEventListener('click', () => {
     abrirMenu(!lateral.classList.contains('aberta'));
@@ -93,9 +99,24 @@ function menuMovel(lateral: HTMLElement): {
     abrirMenu(false);
   });
   document.addEventListener('keydown', (evento) => {
-    if (evento.key === 'Escape') abrirMenu(false);
+    // Com uma folha aberta por cima (a paleta, por exemplo), o Escape é dela: o menu continua aberto, o
+    // foco volta ao botão que abriu a folha e o Escape seguinte fecha o menu.
+    if (evento.key === 'Escape' && !document.querySelector('dialog[open]')) abrirMenu(false);
   });
   return { veu, alternar, abrirMenu };
+}
+
+// Celular: a mesma barra de abas do app (Hoje, Hábitos, Rotinas, Tarefas) e o "Mais".
+function barraDeAbas(mais: HTMLButtonElement): HTMLElement {
+  const abas = ROTAS.filter((r) => r.menu === 'app').map((r) =>
+    h(
+      'a',
+      { class: 'aba-item', attrs: { href: `#${r.id}` }, dataset: { rota: r.id } },
+      h('span', { class: 'pilula' }, icone(r.id)),
+      h('span', { class: 'aba-rotulo' }, r.titulo),
+    ),
+  );
+  return h('nav', { class: 'abas', attrs: { 'aria-label': 'Abas' } }, ...abas, mais);
 }
 
 // Botão "Buscar ou criar" na lateral e o atalho Ctrl+K (Cmd+K) em qualquer tela.
@@ -130,7 +151,12 @@ export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
   const lateral = h(
     'aside',
     { class: 'lateral' },
-    h('div', { class: 'marca' }, h('span', { class: 'marca-ponto' }), 'Foco'),
+    h(
+      'div',
+      { class: 'marca' },
+      h('img', { class: 'marca-logo', attrs: { src: './favicon.svg', alt: '', width: 28, height: 28 } }),
+      'Foco',
+    ),
     data,
     ligarPaleta(ctx),
     h(
@@ -148,7 +174,11 @@ export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
     ),
   );
   const { veu, alternar, abrirMenu } = menuMovel(lateral);
-  trocar(raiz, h('div', { class: 'casca' }, lateral, veu, h('div', { class: 'conteudo' }, alternar, area)));
+  trocar(
+    raiz,
+    h('div', { class: 'casca' }, lateral, veu, h('div', { class: 'conteudo' }, area)),
+    barraDeAbas(alternar),
+  );
 
   let limpar: () => void = () => undefined;
   const mostrar = (): void => {
@@ -156,7 +186,7 @@ export function iniciarLayout(raiz: HTMLElement, ctx: Contexto): void {
     limpar();
     area.replaceChildren();
     data.textContent = formatarLongo(ctx.hoje());
-    for (const item of lateral.querySelectorAll<HTMLAnchorElement>('.nav-item')) {
+    for (const item of raiz.querySelectorAll<HTMLAnchorElement>('.nav-item, a.aba-item')) {
       item.toggleAttribute('aria-current', item.dataset['rota'] === rota.item);
     }
     abrirMenu(false);

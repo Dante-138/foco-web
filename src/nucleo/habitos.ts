@@ -132,7 +132,7 @@ export function alternarMarca(estado: EstadoApp, id: string, dia: DataIso): Esta
 // Numérico: define o valor do dia; vazio, negativo ou inválido remove.
 export function definirValor(estado: EstadoApp, id: string, dia: DataIso, valor: number | null): EstadoApp {
   if (acharHabito(estado, id)?.tipo !== 'numero') return estado;
-  const valido = valor !== null && Number.isFinite(valor) && valor >= 0 ? valor : null;
+  const valido = Number.isFinite(valor) && Number(valor) >= 0 ? valor : null;
   return { ...estado, registros: comDia(estado.registros, id, dia, valido) };
 }
 
@@ -249,7 +249,7 @@ export function pontuacao(
     if (reg[d] !== 'pulado') pontos = pontos * PESO + parteCumprida(habito, reg[d]) * (1 - PESO);
     anterior = d;
   }
-  if (anterior && anterior < dia) pontos *= PESO ** devidosEntre(habito, anterior, dia, pausas);
+  if (anterior) pontos *= PESO ** devidosEntre(habito, anterior, dia, pausas);
   return pontos;
 }
 
@@ -262,8 +262,8 @@ export function taxaRecente(
   ctx: ContextoDia,
   dias: number = DIAS_DA_TAXA,
 ): number | null {
-  const primeiro = Object.keys(registro ?? {}).sort()[0];
-  if (primeiro === undefined) return null;
+  // Sem registro, hoje é o único dia que poderia contar e não cumprido ele fica fora: devolve null.
+  const primeiro = Object.keys(registro ?? {}).sort()[0] ?? ctx.hoje;
   let devidos = 0;
   let feitos = 0;
   for (let i = 0; i < dias; i += 1) {

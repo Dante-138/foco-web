@@ -6,6 +6,12 @@
     <meta name="theme-color" content="#0b0c0f" />
     <title>Foco</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icone-192.png" />
+    <!-- A fonte entra na cópia offline na instalação: o service worker guarda o que o HTML aponta
+         com ./, e o CSS (que a pede) só carrega antes de o worker assumir. O endereço é o mesmo
+         que o CSS pede (url(../fonts/...) de assets/), senão o preload sai como não usado. -->
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/inter-latin.woff2" crossorigin />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>

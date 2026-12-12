@@ -33,6 +33,7 @@ describe('visaoVazia', () => {
   it('vazia só sem frase, direção e seções', () => {
     expect(visaoVazia(estadoWebVazio().visao)).toBe(true);
     expect(visaoVazia({ frase: ' ', direcao: '', secoes: [] })).toBe(true);
+    expect(visaoVazia({ frase: '', direcao: '  ', secoes: [] })).toBe(true);
     expect(visaoVazia({ frase: 'x', direcao: '', secoes: [] })).toBe(false);
     expect(visaoVazia({ frase: '', direcao: 'x', secoes: [] })).toBe(false);
     expect(visaoVazia(base().visao)).toBe(false);

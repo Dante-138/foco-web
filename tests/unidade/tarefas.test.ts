@@ -19,6 +19,7 @@ import {
   excluirSubtarefa,
   excluirTarefa,
   moverTarefa,
+  ORDENS,
   ordenarTarefas,
   pendentes,
   porPrazo,
@@ -107,6 +108,11 @@ describe('repetição', () => {
     expect(descreverRepeticao({ cada: 3, unidade: 'xx' })).toBe('a cada 3 xx');
     expect(descreverRepeticao({ cada: 1, unidade: 'xx' })).toBe('');
   });
+
+  it('descreve no plural de cada unidade', () => {
+    expect(descreverRepeticao({ cada: 3, unidade: 'dia' })).toBe('a cada 3 dias');
+    expect(descreverRepeticao({ cada: 2, unidade: 'ano' })).toBe('a cada 2 anos');
+  });
 });
 
 describe('consultas', () => {
@@ -151,6 +157,13 @@ describe('consultas', () => {
     expect(
       concluidas([tarefa({ id: 'n3', feita: true, feitaEm: 4 }), tarefa({ id: 'n1', feita: true })]).map((t) => t.id),
     ).toEqual(['n3', 'n1']);
+    const jaOrdenadas = [
+      tarefa({ id: 'p9', feita: true, feitaEm: 9 }),
+      tarefa({ id: 'p5', feita: true, feitaEm: 5 }),
+      tarefa({ id: 'p2', feita: true, feitaEm: 2 }),
+    ];
+    expect(concluidas(jaOrdenadas).map((t) => t.id)).toEqual(['p9', 'p5', 'p2']);
+    expect(concluidas([...jaOrdenadas].reverse()).map((t) => t.id)).toEqual(['p9', 'p5', 'p2']);
     expect(tarefaPorId(e, 'b')?.listaId).toBe('l2');
     expect(tarefaPorId(e, 'zz')).toBeUndefined();
   });
@@ -177,6 +190,13 @@ describe('consultas', () => {
     expect(buscarTarefas(lista, 'mercado').map((t) => t.id)).toEqual(['c']);
     expect(buscarTarefas(lista, 'nada')).toEqual([]);
     expect(buscarTarefas(lista, '  ')).toEqual(lista);
+    expect(buscarTarefas(lista, '  ')).not.toBe(lista);
+  });
+
+  it('a busca reduz a caixa para minúscula: o ß não vira SS', () => {
+    const lista = [tarefa({ id: 'a', titulo: 'Straße' })];
+    expect(buscarTarefas(lista, 'STRAßE').map((t) => t.id)).toEqual(['a']);
+    expect(buscarTarefas(lista, 'strasse')).toEqual([]);
   });
 });
 
@@ -199,6 +219,19 @@ describe('ordem e grupos', () => {
     const y = tarefa({ id: 'y', titulo: 'Igual', criadaEm: 1 });
     expect(ids(ordenarTarefas([x, y], 'titulo'))).toEqual(['y', 'x']);
   });
+  it('por título, o número dentro do texto vale como número', () => {
+    const dez = tarefa({ id: 'dez', titulo: 'Tarefa 10', criadaEm: 1 });
+    const dois = tarefa({ id: 'dois', titulo: 'Tarefa 2', criadaEm: 2 });
+    expect(ids(ordenarTarefas([dez, dois], 'titulo'))).toEqual(['dois', 'dez']);
+  });
+  it('lista as ordens na ordem de exibição, com o rótulo de cada uma', () => {
+    expect(ORDENS).toEqual([
+      { valor: 'data', rotulo: 'Data' },
+      { valor: 'estrela', rotulo: 'Estrela' },
+      { valor: 'titulo', rotulo: 'Título' },
+      { valor: 'criacao', rotulo: 'Criação' },
+    ]);
+  });
   it('por criação, a mais nova primeiro', () => {
     expect(ids(ordenarTarefas([c, a, d, b], 'criacao'))).toEqual(['c', 'd', 'a', 'b']);
   });
@@ -215,6 +248,49 @@ describe('ordem e grupos', () => {
     expect(ids([semHora, tarde, outraSemHora, cedo].sort(porPrazo))).toEqual(['e', 'f', 'g', 'h']);
     expect(porPrazo(semHora, tarde)).toBeGreaterThan(0);
     expect(porPrazo(tarde, semHora)).toBeLessThan(0);
+  });
+  it('porPrazo compara as horas quando as duas tarefas têm hora', () => {
+    const cedo = tarefa({ id: 'e', prazo: '2026-12-11', hora: '08:00', criadaEm: 9 });
+    const tarde = tarefa({ id: 'f', prazo: '2026-12-11', hora: '18:00', criadaEm: 1 });
+    expect(porPrazo(cedo, tarde)).toBeLessThan(0);
+    expect(porPrazo(tarde, cedo)).toBeGreaterThan(0);
+  });
+  it('porPrazo sem hora nas duas desempata pela criação, a mais antiga primeiro', () => {
+    const antiga = tarefa({ id: 'x', prazo: '2026-12-11', criadaEm: 1 });
+    const nova = tarefa({ id: 'y', prazo: '2026-12-11', criadaEm: 2 });
+    expect(porPrazo(antiga, nova)).toBeLessThan(0);
+    expect(porPrazo(nova, antiga)).toBeGreaterThan(0);
+  });
+  it('porPrazo põe quem tem prazo antes de quem não tem, qualquer que seja a criação', () => {
+    const comPrazo = tarefa({ id: 'p', prazo: '2026-12-20', criadaEm: 9 });
+    const semPrazo = tarefa({ id: 's', criadaEm: 1 });
+    expect(porPrazo(comPrazo, semPrazo)).toBeLessThan(0);
+    expect(porPrazo(semPrazo, comPrazo)).toBeGreaterThan(0);
+  });
+  it('porPrazo: sinal exato nas duas ordens para cada combinação de prazo, hora e criação', () => {
+    const sinal = (x: Tarefa, y: Tarefa): number[] => [Math.sign(porPrazo(x, y)), Math.sign(porPrazo(y, x))];
+    const comHora = tarefa({ id: 'a', prazo: '2026-12-11', hora: '09:00', criadaEm: 9 });
+    const outraSemHora = tarefa({ id: 'b', prazo: '2026-12-11', criadaEm: 1 });
+    const tarde = tarefa({ id: 'c', prazo: '2026-12-11', hora: '18:00', criadaEm: 1 });
+    const antiga = tarefa({ id: 'd', prazo: '2026-12-11', criadaEm: 1 });
+    const nova = tarefa({ id: 'e', prazo: '2026-12-11', criadaEm: 2 });
+    const comPrazo = tarefa({ id: 'f', prazo: '2026-12-20', criadaEm: 9 });
+    const semPrazo = tarefa({ id: 'g', criadaEm: 1 });
+    const outraSemPrazo = tarefa({ id: 'h', criadaEm: 2 });
+    const mesmaCriacao = tarefa({ id: 'i', criadaEm: 1 });
+    // Mesmo prazo, hora de um lado só: quem tem hora vem antes, mesmo criada depois.
+    expect(sinal(comHora, outraSemHora)).toEqual([-1, 1]);
+    // Mesmo prazo, horas diferentes: a hora mais cedo vem antes, mesmo criada depois.
+    expect(sinal(comHora, tarde)).toEqual([-1, 1]);
+    // Mesmo prazo, sem hora nos dois: decide a criação.
+    expect(sinal(antiga, nova)).toEqual([-1, 1]);
+    // Com prazo contra sem prazo: o com prazo vem antes, mesmo criado depois.
+    expect(sinal(comPrazo, semPrazo)).toEqual([-1, 1]);
+    // Sem prazo nos dois: decide a criação.
+    expect(sinal(semPrazo, outraSemPrazo)).toEqual([-1, 1]);
+    // Tudo igual: empate.
+    expect(sinal(semPrazo, mesmaCriacao)).toEqual([0, 0]);
+    expect(sinal(antiga, { ...antiga, id: 'j' })).toEqual([0, 0]);
   });
 
   it('agrupa por prazo na ordem, sem grupos vazios', () => {
@@ -281,6 +357,11 @@ describe('tarefas', () => {
     expect(h.tarefas[0]?.listaId).toBe('');
   });
 
+  it('sem lista informada, cria na lista ativa mesmo quando ela não é a primeira', () => {
+    const e = criarTarefa({ ...base(), listaAtiva: 'l2' }, { id: 'n', titulo: 'x' }, 1);
+    expect(e.tarefas[0]?.listaId).toBe('l2');
+  });
+
   it('título vazio ou id repetido não cria', () => {
     const e = com(tarefa());
     expect(criarTarefa(e, { id: 'n', titulo: '   ' }, 1)).toBe(e);
@@ -290,6 +371,13 @@ describe('tarefas', () => {
   it('corta o título no limite', () => {
     const e = criarTarefa(base(), { id: 'n', titulo: 'a'.repeat(300) }, 1);
     expect(e.tarefas[0]?.titulo).toHaveLength(200);
+  });
+
+  it('tira os espaços antes de cortar no limite e de novo depois do corte', () => {
+    const espacosAntes = criarTarefa(base(), { id: 'n', titulo: `${' '.repeat(250)}x` }, 1);
+    expect(espacosAntes.tarefas[0]?.titulo).toBe('x');
+    const espacoNoCorte = criarTarefa(base(), { id: 'n', titulo: `${'a'.repeat(199)} b` }, 1);
+    expect(espacoNoCorte.tarefas[0]?.titulo).toBe('a'.repeat(199));
   });
 
   it('edita campos e normaliza prazo', () => {
@@ -352,6 +440,10 @@ describe('tarefas', () => {
     expect(alternarEstrela(e, 't1').tarefas[0]?.estrela).toBe(true);
     expect(alternarEstrela(alternarEstrela(e, 't1'), 't1').tarefas[0]?.estrela).toBe(false);
     expect(alternarEstrela(e, 'zz')).toBe(e);
+    const duas = com(tarefa({ id: 'a' }), tarefa({ id: 'b' }));
+    const marcada = alternarEstrela(duas, 'b');
+    expect(marcada.tarefas.map((t) => t.estrela)).toEqual([false, true]);
+    expect(marcada.tarefas[0]).toBe(duas.tarefas[0]);
     expect(moverTarefa(e, 't1', 'l2').tarefas[0]?.listaId).toBe('l2');
     expect(moverTarefa(e, 't1', 'nao').tarefas[0]?.listaId).toBe('l1');
   });
@@ -367,6 +459,14 @@ describe('tarefas', () => {
     const g = reabrirTarefa(f, 't1');
     expect(g.tarefas[0]).toMatchObject({ feita: false, feitaEm: null });
     expect(reabrirTarefa(e, 'zz')).toBe(e);
+  });
+
+  it('só cria a próxima quando a tarefa tem repetição e prazo', () => {
+    const op = { agora: 500, hoje: HOJE, proximoId: 'p', gerarId: gerar };
+    const soPrazo = concluirTarefa(com(tarefa({ prazo: '2026-12-08' })), 't1', op);
+    expect(soPrazo.tarefas.map((t) => t.id)).toEqual(['t1']);
+    const soRepeticao = concluirTarefa(com(tarefa({ repeticao: { cada: 1, unidade: 'dia' } })), 't1', op);
+    expect(soRepeticao.tarefas.map((t) => t.id)).toEqual(['t1']);
   });
 
   it('concluir tarefa que repete cria a próxima logo depois, como no app', () => {
@@ -501,6 +601,11 @@ describe('listas', () => {
     const g = excluirLista({ ...e, listaAtiva: 'l1' }, 'l2');
     expect(g.listaAtiva).toBe('l1');
     expect(excluirLista(e, 'zz')).toBe(e);
+  });
+
+  it('excluir outra lista não troca a lista ativa', () => {
+    const e = { ...base(), listas: [...base().listas, { id: 'l3', nome: 'Trabalho' }], listaAtiva: 'l3' };
+    expect(excluirLista(e, 'l2').listaAtiva).toBe('l3');
   });
 
   it('nunca fica sem lista', () => {

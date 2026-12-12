@@ -62,10 +62,7 @@ export const periodoSeguinte = (horizonte: Horizonte, periodo: string): string =
 
 const ddmm = (iso: DataIso): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const primeiraMaiuscula = (texto: string): string => texto.charAt(0).toUpperCase() + texto.slice(1);
-const nomeDoMes = (mes: number): string =>
-  NOMES_MESES.filter((_, i) => i === mes - 1)
-    .map(primeiraMaiuscula)
-    .join('');
+const nomeDoMes = (mes: number): string => primeiraMaiuscula(String(NOMES_MESES[mes - 1]));
 
 // Texto para mostrar: '4º trimestre de 2026', 'Dezembro de 2026', 'Semana 50 (07/12 a 13/12)'.
 export function rotuloPeriodo(horizonte: Horizonte, periodo: string): string {

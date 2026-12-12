@@ -162,11 +162,10 @@ export function editarItem(
   return mudarItens(estado, ref.rotinaId, (itens) => {
     const alvo = itens.find((i) => i.id === ref.itemId);
     if (!alvo) return itens;
-    const horaValida = mudanca.hora === null || ehHora(mudanca.hora);
     const novo: ItemRotina = {
       ...alvo,
       texto: texto === '' ? alvo.texto : texto,
-      hora: alvo.tipo === 'item' && mudanca.hora !== undefined && horaValida ? mudanca.hora : alvo.hora,
+      hora: alvo.tipo === 'item' && (mudanca.hora === null || ehHora(mudanca.hora)) ? mudanca.hora : alvo.hora,
     };
     if (novo.texto === alvo.texto && novo.hora === alvo.hora) return itens;
     return itens.map((i) => (i === alvo ? novo : i));
@@ -198,16 +197,19 @@ export function emBlocos(itens: readonly ItemRotina[]): Bloco[] {
   return blocos;
 }
 
+const comSecao = (bloco: Bloco): bloco is Bloco & { secao: ItemRotina } => bloco.secao !== null;
+
 function moverSecao(itens: ItemRotina[], id: string, direcao: -1 | 1): ItemRotina[] {
-  const blocos = emBlocos(itens);
-  const soltos = blocos[0]?.secao === null ? blocos.splice(0, 1).flatMap((b) => b.itens) : [];
-  const de = blocos.findIndex((b) => b.secao?.id === id);
+  const todos = emBlocos(itens);
+  const soltos = todos.filter((b) => b.secao === null).flatMap((b) => b.itens);
+  const blocos = todos.filter(comSecao);
+  const de = blocos.findIndex((b) => b.secao.id === id);
   const para = de + direcao;
   const movido = blocos[de];
   if (!movido || para < 0 || para >= blocos.length) return itens;
   blocos.splice(de, 1);
   blocos.splice(para, 0, movido);
-  return [...soltos, ...blocos.flatMap((b) => [b.secao, ...b.itens]).filter((i) => i !== null)];
+  return [...soltos, ...blocos.flatMap((b) => [b.secao, ...b.itens])];
 }
 
 // Item: troca de lugar com o vizinho (cruza o título da seção). Seção: leva o bloco inteiro
@@ -283,9 +285,9 @@ export function registroAposItem(
 function outrosMarcadosDoHabito(estado: EstadoApp, item: ItemRotina): number {
   let quantos = 0;
   for (const rotina of estado.rotinas) {
-    const marcadas = estado.marcasRotina.porRotina[rotina.id] ?? [];
+    const marcadas = estado.marcasRotina.porRotina[rotina.id];
     for (const outro of rotina.itens) {
-      if (outro.id !== item.id && outro.habitoId === item.habitoId && marcadas.includes(outro.id)) quantos += 1;
+      if (outro.id !== item.id && outro.habitoId === item.habitoId && marcadas?.includes(outro.id)) quantos += 1;
     }
   }
   return quantos;
@@ -403,13 +405,12 @@ export function horarioDaRotina(itens: readonly ItemRotina[], marcadas: readonly
     item.tipo === 'item' && item.hora !== null ? [{ item, hora: item.hora }] : [],
   );
   const { atual, proximo } = localizar(comHora, hora);
-  const limite = atual?.hora ?? '';
   return {
     atual: atual?.item ?? null,
     atualFeito: atual !== null && marcadas.includes(atual.item.id),
     proximo: proximo?.item ?? null,
     faltam: proximo ? minutosDoDia(proximo.hora) - minutosDoDia(hora) : null,
-    atrasados: atual ? comHora.filter((c) => c.hora < limite && !marcadas.includes(c.item.id)).length : 0,
+    atrasados: atual ? comHora.filter((c) => c.hora < atual.hora && !marcadas.includes(c.item.id)).length : 0,
   };
 }
 
