@@ -120,6 +120,12 @@ describe('carimboDe e carimbar', () => {
     expect(carimboDe(1.5)).toBe(0);
     expect(carimboDe('5')).toBe(0);
     expect(carimboDe(Number.MAX_SAFE_INTEGER + 2)).toBe(0);
+    expect(carimboDe(NaN)).toBe(0);
+    expect(carimboDe(undefined)).toBe(0);
+    expect(carimboDe(null)).toBe(0);
+    expect(carimboDe(-5)).toBe(0);
+    expect(carimboDe(7)).toBe(7);
+    expect(Object.is(carimboDe(-0), 0)).toBe(true);
   });
 
   it('marca o que mudou, apareceu e sumiu, sempre acima do carimbo anterior', () => {
@@ -197,6 +203,38 @@ describe('mesclar', () => {
     expect(mesclar(b, a, ESQUEMA_APP).pedacos.get(k)).toBe('"b"');
     expect(mesclar(lapide, a, ESQUEMA_APP).pedacos.get(k)).toBe('"a"');
     expect(mesclar(a, lapide, ESQUEMA_APP).pedacos.get(k)).toBe('"a"');
+  });
+
+  it('no empate, lápide de um lado só perde nas duas ordens e o carimbo fica', () => {
+    const lapide = copia([], { [k]: 5 });
+    const vivo = copia([[k, '"a"']], { [k]: 5 });
+    const esperado = { pedacos: new Map([[k, '"a"']]), carimbos: { [k]: 5 } };
+    expect(mesclar(lapide, vivo, ESQUEMA_APP)).toEqual(esperado);
+    expect(mesclar(vivo, lapide, ESQUEMA_APP)).toEqual(esperado);
+  });
+
+  it('no empate entre dois conteúdos vence o maior em unidades UTF-16, nas duas ordens', () => {
+    const maiuscula = copia([[k, '"Z"']], { [k]: 5 });
+    const minuscula = copia([[k, '"a"']], { [k]: 5 });
+    const esperado = { pedacos: new Map([[k, '"a"']]), carimbos: { [k]: 5 } };
+    expect(mesclar(maiuscula, minuscula, ESQUEMA_APP)).toEqual(esperado);
+    expect(mesclar(minuscula, maiuscula, ESQUEMA_APP)).toEqual(esperado);
+  });
+
+  it('no empate com conteúdos iguais o resultado é esse conteúdo, nas duas ordens', () => {
+    const um = copia([[k, '"a"']], { [k]: 5 });
+    const outro = copia([[k, '"a"']], { [k]: 5 });
+    const esperado = { pedacos: new Map([[k, '"a"']]), carimbos: { [k]: 5 } };
+    expect(mesclar(um, outro, ESQUEMA_APP)).toEqual(esperado);
+    expect(mesclar(outro, um, ESQUEMA_APP)).toEqual(esperado);
+  });
+
+  it('carimbo maior vence nos dois sentidos, mesmo com o texto menor', () => {
+    const novo = copia([[k, '"a"']], { [k]: 9 });
+    const velho = copia([[k, '"z"']], { [k]: 5 });
+    const esperado = { pedacos: new Map([[k, '"a"']]), carimbos: { [k]: 9 } };
+    expect(mesclar(novo, velho, ESQUEMA_APP)).toEqual(esperado);
+    expect(mesclar(velho, novo, ESQUEMA_APP)).toEqual(esperado);
   });
 
   it('pedaço que não é texto conta como lápide', () => {
