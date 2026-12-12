@@ -5,7 +5,7 @@
 import './ponte.css';
 import { lerBackupApp, gerarBackupApp, resumoApp, type EstadoApp } from '../nucleo/app-foco.ts';
 import { MENSAGEM_MOTIVO, gerarBackupSite, lerBackupSite } from '../nucleo/backup-site.ts';
-import { juntarNotasKeep, textoResumoKeep, type ArquivoKeep } from '../nucleo/importar-keep.ts';
+import { juntarNotasKeep, lerArquivoKeep, textoResumoKeep, type ArquivoKeep } from '../nucleo/importar-keep.ts';
 import { loja } from '../dados/loja.ts';
 import { armazenamentoPersistente } from '../dados/armazem.ts';
 import { areaTexto, aviso, botao, cabecalhoTela, cartao, confirmar } from '../ui/componentes.ts';
@@ -166,13 +166,14 @@ function aplicarKeep(arquivos: ArquivoKeep[], ctx: Contexto, saida: HTMLElement)
   const previa = juntarNotasKeep(loja.web().notas, arquivos, ctx.agora());
   const resumo = textoResumoKeep(previa.resumo);
   confirmar(`Importar do Keep: ${resumo}. Aplicar?`, 'Importar', () => {
-    const antes = loja.web();
-    const feito = juntarNotasKeep(antes.notas, arquivos, ctx.agora());
+    const antes = loja.web().notas;
+    const feito = juntarNotasKeep(antes, arquivos, ctx.agora());
     mensagens.keep = `Importado: ${textoResumoKeep(feito.resumo)}.`;
     saida.textContent = mensagens.keep;
-    loja.mudarWeb((e) => ({ ...e, notas: juntarNotasKeep(e.notas, arquivos, ctx.agora()).notas }));
+    loja.mudarWeb((e) => ({ ...e, notas: feito.notas }));
+    // Desfazer repõe só as notas: o que mudou no resto do site nos segundos do aviso fica.
     aviso('Notas do Keep importadas.', () => {
-      loja.substituirWeb(antes);
+      loja.mudarWeb((e) => ({ ...e, notas: antes }));
     });
   });
 }
@@ -192,7 +193,7 @@ function cartaoKeep(ctx: Contexto): HTMLElement {
   arquivo.addEventListener('change', () => {
     const escolhidos = Array.from(arquivo.files ?? []);
     if (escolhidos.length === 0) return;
-    void Promise.all(escolhidos.map(async (f) => ({ nome: f.name, conteudo: await f.text() }))).then((lidos) => {
+    void Promise.all(escolhidos.map((f) => lerArquivoKeep(f.name, f.size, () => f.text()))).then((lidos) => {
       aplicarKeep(lidos, ctx, saida);
       arquivo.value = '';
     });
@@ -202,7 +203,7 @@ function cartaoKeep(ctx: Contexto): HTMLElement {
     h(
       'p',
       { class: 'secundario' },
-      'Em takeout.google.com, marque só o Keep e baixe. Extraia o .zip e escolha todos os arquivos .json da pasta Keep. Importar de novo atualiza as notas, não repete.',
+      'Em takeout.google.com, marque só o Keep e baixe. Extraia o .zip e escolha todos os arquivos .json da pasta Keep. Importar de novo atualiza as notas importadas e mantém as que você editou aqui. Arquivo ilegível ou acima de 1 MB conta como erro.',
     ),
     h(
       'div',

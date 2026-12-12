@@ -3,7 +3,8 @@
 //
 // Os arquivos vêm de fora e não são confiáveis: nada aqui lança exceção por arquivo ruim, ele
 // só entra na contagem de erros. O id da nota importada vem do nome do arquivo e da criação,
-// então importar o mesmo Takeout de novo atualiza as notas em vez de duplicar.
+// então importar o mesmo Takeout de novo atualiza as notas em vez de duplicar. A nota que foi
+// editada no site depois da importação fica como está: a edição local não se perde.
 
 import { normalizar } from './notas.ts';
 import type { CorNota, ItemChecklist, Nota } from './web.ts';
@@ -16,8 +17,9 @@ export interface ArquivoKeep {
 export interface ResumoImportacaoKeep {
   novas: number;
   atualizadas: number;
+  mantidas: number; // já importadas e editadas no site depois: ficam como estão
   ignoradas: number; // lixeira, nota vazia ou repetida no mesmo lote
-  erros: number;
+  erros: number; // arquivo inválido, ilegível ou acima do teto
 }
 
 export interface ResultadoImportacaoKeep {
@@ -28,6 +30,10 @@ export interface ResultadoImportacaoKeep {
 export type ConversaoKeep = { tipo: 'nota'; nota: Nota } | { tipo: 'ignorada' } | { tipo: 'erro' };
 
 type Bruto = Record<string, unknown>;
+
+// Teto por arquivo: uma nota do Keep tem poucos KB. Acima disso o arquivo não é lido (o
+// JSON.parse rodaria na thread principal) e conta como erro.
+export const LIMITE_BYTES_KEEP = 1_048_576;
 
 const CORES_KEEP: ReadonlyMap<string, CorNota> = new Map<string, CorNota>([
   ['RED', 'vermelho'],
@@ -46,7 +52,7 @@ const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 // Microssegundos do Takeout viram milissegundos; valor inválido vira null.
 function milissegundos(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v / 1000) : null;
+  return Number.isFinite(v) && Number(v) >= 0 ? Math.floor(Number(v) / 1000) : null;
 }
 
 function itensDaLista(valor: unknown, idNota: string): ItemChecklist[] {
@@ -77,7 +83,7 @@ function etiquetasDoKeep(valor: unknown): string[] {
 
 // Id estável: nome do arquivo + criação (em microssegundos, como veio).
 export function idDaNotaKeep(nomeArquivo: string, criacaoUsec: unknown): string {
-  const criacao = typeof criacaoUsec === 'number' && Number.isFinite(criacaoUsec) ? String(criacaoUsec) : 'sem-data';
+  const criacao = Number.isFinite(criacaoUsec) ? String(criacaoUsec) : 'sem-data';
   return `keep:${nomeArquivo}:${criacao}`;
 }
 
@@ -92,7 +98,7 @@ export function converterNotaKeep(nomeArquivo: string, bruto: unknown, agora: nu
   if (titulo === '' && corpo === '' && itens.length === 0) return { tipo: 'ignorada' };
   const criadaEm = milissegundos(bruto['createdTimestampUsec']) ?? agora;
   const editadaEm = milissegundos(bruto['userEditedTimestampUsec']) ?? criadaEm;
-  const cor = typeof bruto['color'] === 'string' ? (CORES_KEEP.get(bruto['color']) ?? 'padrao') : 'padrao';
+  const cor = CORES_KEEP.get(texto(bruto['color'])) ?? 'padrao';
   const nota: Nota = {
     id,
     titulo,
@@ -108,6 +114,17 @@ export function converterNotaKeep(nomeArquivo: string, bruto: unknown, agora: nu
   return { tipo: 'nota', nota };
 }
 
+// Lê um arquivo escolhido na tela. Arquivo acima do teto ou que falha na leitura vira conteúdo
+// vazio, que não é JSON e entra na contagem de erros: nunca lança nem deixa promessa solta.
+export async function lerArquivoKeep(nome: string, tamanho: number, ler: () => Promise<string>): Promise<ArquivoKeep> {
+  if (tamanho > LIMITE_BYTES_KEEP) return { nome, conteudo: '' };
+  try {
+    return { nome, conteudo: await ler() };
+  } catch {
+    return { nome, conteudo: '' };
+  }
+}
+
 function lerArquivo(arquivo: ArquivoKeep, agora: number): ConversaoKeep {
   try {
     return converterNotaKeep(arquivo.nome, JSON.parse(arquivo.conteudo) as unknown, agora);
@@ -116,14 +133,15 @@ function lerArquivo(arquivo: ArquivoKeep, agora: number): ConversaoKeep {
   }
 }
 
-// Junta as notas dos arquivos às atuais. Nota já importada (mesmo id) é atualizada no lugar;
-// as novas entram no fim. Não muta a lista recebida.
+// Junta as notas dos arquivos às atuais. Nota já importada (mesmo id) é atualizada no lugar,
+// a menos que tenha sido editada no site depois (editadaEm maior que o da importação): essa
+// fica como está e conta como mantida. As novas entram no fim. Não muta a lista recebida.
 export function juntarNotasKeep(
   atuais: readonly Nota[],
   arquivos: readonly ArquivoKeep[],
   agora: number,
 ): ResultadoImportacaoKeep {
-  const resumo: ResumoImportacaoKeep = { novas: 0, atualizadas: 0, ignoradas: 0, erros: 0 };
+  const resumo: ResumoImportacaoKeep = { novas: 0, atualizadas: 0, mantidas: 0, ignoradas: 0, erros: 0 };
   const importadas = new Map<string, Nota>();
   for (const arquivo of arquivos) {
     const lido = lerArquivo(arquivo, agora);
@@ -131,20 +149,25 @@ export function juntarNotasKeep(
     else if (lido.tipo === 'ignorada' || importadas.has(lido.nota.id)) resumo.ignoradas += 1;
     else importadas.set(lido.nota.id, lido.nota);
   }
-  const existentes = new Set(atuais.map((n) => n.id));
-  resumo.atualizadas = [...importadas.keys()].filter((id) => existentes.has(id)).length;
-  resumo.novas = importadas.size - resumo.atualizadas;
-  const mantidas = atuais.map((n) => importadas.get(n.id) ?? n);
-  const novas = [...importadas.values()].filter((n) => !existentes.has(n.id));
-  return { notas: [...mantidas, ...novas], resumo };
+  const porId = new Map(atuais.map((n) => [n.id, n]));
+  const trocas = new Map<string, Nota>();
+  for (const [id, importada] of importadas) {
+    const atual = porId.get(id);
+    if (atual === undefined) resumo.novas += 1;
+    else if (atual.editadaEm > importada.editadaEm) resumo.mantidas += 1;
+    else {
+      resumo.atualizadas += 1;
+      trocas.set(id, importada);
+    }
+  }
+  const novas = [...importadas.values()].filter((n) => !porId.has(n.id));
+  return { notas: [...atuais.map((n) => trocas.get(n.id) ?? n), ...novas], resumo };
 }
 
 export function textoResumoKeep(r: ResumoImportacaoKeep): string {
-  const partes = [
-    `${String(r.novas)} novas`,
-    `${String(r.atualizadas)} atualizadas`,
-    `${String(r.ignoradas)} ignoradas`,
-  ];
+  const partes = [`${String(r.novas)} novas`, `${String(r.atualizadas)} atualizadas`];
+  if (r.mantidas > 0) partes.push(`${String(r.mantidas)} mantidas`);
+  partes.push(`${String(r.ignoradas)} ignoradas`);
   if (r.erros > 0) partes.push(`${String(r.erros)} com erro`);
   return partes.join(', ');
 }

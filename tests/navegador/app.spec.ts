@@ -177,6 +177,81 @@ test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await expect(page.locator('.ponte-resumo')).toContainText('1 tarefas');
 });
 
+// Arquivos de demonstração criados aqui: nenhum dado real do Keep.
+const arquivoKeep = (nome: string, conteudo: string | Buffer): { name: string; mimeType: string; buffer: Buffer } => ({
+  name: nome,
+  mimeType: 'application/json',
+  buffer: Buffer.from(conteudo),
+});
+
+test('a ponte importa notas do Keep, conta erros, desfaz e reimporta sem duplicar', async ({ page }) => {
+  await page.goto('./#ponte');
+  const arquivos = [
+    arquivoKeep(
+      'Compras.json',
+      JSON.stringify({
+        title: 'Compras de demonstração',
+        listContent: [{ text: 'pão', isChecked: false }],
+        createdTimestampUsec: 1_700_000_000_000_000,
+        userEditedTimestampUsec: 1_700_000_100_000_000,
+      }),
+    ),
+    arquivoKeep(
+      'Ideia.json',
+      JSON.stringify({
+        title: 'Ideia de demonstração',
+        textContent: 'texto',
+        createdTimestampUsec: 1_700_000_200_000_000,
+      }),
+    ),
+    arquivoKeep('Quebrado.json', '{isto nao e json'),
+    // JSON válido, mas acima de 1 MiB: sem o teto entraria como nota.
+    arquivoKeep('Enorme.json', JSON.stringify({ title: 'Enorme de demonstração', textContent: 'x'.repeat(1_048_576) })),
+  ];
+  const campo = page.getByLabel('Arquivos do Google Keep');
+  const resultado = page.locator('.cartao', { hasText: 'Importar do Google Keep' }).locator('.ponte-resultado');
+  const cartoes = page.locator('.nota-cartao');
+  const notas = async (): Promise<void> => {
+    await page.goto('./#notas');
+    await expect(page.locator('.tela h1').first()).toBeVisible();
+  };
+
+  // Importar: o arquivo quebrado e o acima do teto entram como erro.
+  await campo.setInputFiles(arquivos);
+  await expect(
+    page.getByText('Importar do Keep: 2 novas, 0 atualizadas, 0 ignoradas, 2 com erro. Aplicar?'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(resultado).toHaveText('Importado: 2 novas, 0 atualizadas, 0 ignoradas, 2 com erro.');
+  await notas();
+  await expect(cartoes).toHaveCount(2);
+  await expect(page.getByLabel('Compras de demonstração')).toBeVisible();
+
+  // Desfazer repõe só as notas: a marcação do diário feita nos segundos do aviso fica.
+  await page.goto('./#diario');
+  await page.getByRole('button', { name: /^Humor 3/ }).click();
+  await expect(page.locator('.diario-status')).toContainText('Salvo às');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await notas();
+  await expect(cartoes).toHaveCount(0);
+  await page.goto('./#diario');
+  await expect(page.locator('.diario-status')).toContainText('Salvo às');
+
+  // Importar de novo depois do desfazer põe as duas de volta; mais uma vez, só atualiza.
+  await page.goto('./#ponte');
+  await campo.setInputFiles(arquivos);
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(resultado).toHaveText('Importado: 2 novas, 0 atualizadas, 0 ignoradas, 2 com erro.');
+  await campo.setInputFiles(arquivos);
+  await expect(
+    page.getByText('Importar do Keep: 0 novas, 2 atualizadas, 0 ignoradas, 2 com erro. Aplicar?'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(resultado).toHaveText('Importado: 0 novas, 2 atualizadas, 0 ignoradas, 2 com erro.');
+  await notas();
+  await expect(cartoes).toHaveCount(2);
+});
+
 test('os dados ficam guardados depois de recarregar', async ({ page }) => {
   await page.goto('./#ponte');
   const backup = JSON.stringify({
