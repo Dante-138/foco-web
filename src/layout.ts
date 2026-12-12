@@ -99,7 +99,9 @@ function menuMovel(lateral: HTMLElement): {
     abrirMenu(false);
   });
   document.addEventListener('keydown', (evento) => {
-    if (evento.key === 'Escape') abrirMenu(false);
+    // Com uma folha aberta por cima (a paleta, por exemplo), o Escape é dela: o menu continua aberto, o
+    // foco volta ao botão que abriu a folha e o Escape seguinte fecha o menu.
+    if (evento.key === 'Escape' && !document.querySelector('dialog[open]')) abrirMenu(false);
   });
   return { veu, alternar, abrirMenu };
 }

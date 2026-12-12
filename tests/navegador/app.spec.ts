@@ -129,6 +129,36 @@ test('no celular o Mais leva o foco para dentro do menu e fechar o devolve ao Ma
   await expect(mais).toBeFocused();
 });
 
+test('no celular o Escape fecha uma camada por vez: a paleta aberta do menu e depois o menu', async ({ page }) => {
+  const mais = page.getByRole('button', { name: 'Mais', exact: true });
+  const botaoDaPaleta = page.locator('.lateral .botao-paleta');
+  const paleta = page.getByRole('dialog', { name: 'Buscar ou criar' });
+  const campo = paleta.getByRole('textbox', { name: 'Buscar ou criar' });
+  await mais.focus();
+  await page.keyboard.press('Enter');
+  await expect(botaoDaPaleta).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(campo).toBeFocused();
+  // O primeiro Escape é da paleta: o menu continua aberto e o foco volta ao botão que a abriu.
+  await page.keyboard.press('Escape');
+  await expect(paleta).toHaveCount(0);
+  await expect(mais).toHaveAttribute('aria-expanded', 'true');
+  await expect(botaoDaPaleta).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+  // Escolher uma seção na paleta aberta do menu fecha os dois, e o foco não fica no menu escondido.
+  await page.keyboard.press('Enter');
+  await expect(botaoDaPaleta).toBeFocused();
+  await page.keyboard.press('Enter');
+  await campo.fill('Tarefas');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#tarefas$/);
+  await expect(paleta).toHaveCount(0);
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+});
+
 test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await page.goto('./#ponte');
   const backup = JSON.stringify({
