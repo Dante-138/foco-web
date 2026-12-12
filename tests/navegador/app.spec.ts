@@ -189,6 +189,32 @@ test('abre sem internet depois da primeira visita', async ({ page, context }) =>
   }
 });
 
+test('a fonte entra na cópia na primeira visita e a tela abre com ela sem internet', async ({ page, context }) => {
+  await esperarWorkerAtivo(page);
+  // Nada foi pedido pela página com o worker no controle: a fonte só está na cópia se a
+  // instalação a baixou (o index.html a aponta pelo preload).
+  const guardada = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open('foco-web-v1');
+      return Boolean(await cache.match('./fonts/inter-latin.woff2', { ignoreVary: true }));
+    });
+  expect(await guardada()).toBe(true);
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.locator('.lateral-data')).toHaveText('sexta-feira, 11 de dezembro');
+    const estado = () =>
+      page.evaluate(async () => {
+        const resposta = await fetch('./fonts/inter-latin.woff2');
+        await document.fonts.ready;
+        return { status: resposta.status, carregada: document.fonts.check('16px Inter') };
+      });
+    await expect.poll(estado).toEqual({ status: 200, carregada: true });
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test('manifest e ícones vão à rede primeiro e caem na cópia sem internet', async ({ page, context }) => {
   await esperarWorkerAtivo(page);
   await page.reload();
