@@ -127,11 +127,16 @@ export interface EstadoWeb {
 type Bruto = Record<string, unknown>;
 const ehObjeto = (v: unknown): v is Bruto => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
-const numero = (v: unknown, padrao: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : padrao);
+// Number.isFinite e Number.isInteger não convertem o valor: texto, objeto e null dão false.
+const ehFinito = (v: unknown): v is number => Number.isFinite(v);
+const ehInteiro = (v: unknown): v is number => Number.isInteger(v);
+const numero = (v: unknown, padrao: number): number => (ehFinito(v) ? v : padrao);
 const entre = (v: unknown, min: number, max: number, padrao: number): number =>
   Math.min(max, Math.max(min, numero(v, padrao)));
-const umDe = <T extends string>(lista: readonly T[], v: unknown, padrao: T): T =>
-  typeof v === 'string' && (lista as readonly string[]).includes(v) ? (v as T) : padrao;
+const umDe = <T extends string>(lista: readonly T[], v: unknown, padrao: T): T => {
+  const opcoes: readonly unknown[] = lista;
+  return opcoes.includes(v) ? (v as T) : padrao;
+};
 const dias = (v: unknown): number[] =>
   Array.isArray(v) ? [...new Set(v.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
 const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -193,7 +198,7 @@ function diarioDe(valor: unknown): Record<DataIso, EntradaDiario> {
       entregue: texto(e['entregue']),
       otimizado: texto(e['otimizado']),
       texto: texto(e['texto']),
-      humor: typeof humor === 'number' && Number.isInteger(humor) && humor >= 1 && humor <= 5 ? humor : null,
+      humor: ehInteiro(humor) && humor >= 1 && humor <= 5 ? humor : null,
       editadaEm: numero(e['editadaEm'], 0),
     };
   }

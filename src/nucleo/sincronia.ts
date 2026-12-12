@@ -79,8 +79,7 @@ export function pedacos(estado: Bruto, esquema: Esquema): Pedacos {
 }
 
 // Carimbo vindo de fora: só vale inteiro seguro e não negativo; o resto conta como 0.
-export const carimboDe = (valor: unknown): number =>
-  typeof valor === 'number' && Number.isSafeInteger(valor) && valor >= 0 ? valor : 0;
+export const carimboDe = (valor: unknown): number => (Number.isSafeInteger(valor) ? Math.max(Number(valor), 0) : 0);
 
 // Carimbos depois de salvar: o pedaço que mudou, apareceu ou sumiu ganha "agora", e sempre fica
 // acima do carimbo anterior (relógio que voltou no tempo não faz a mudança perder).
@@ -134,10 +133,14 @@ const lado = (copia: Copia, c: string): Lado => {
 // Carimbo maior vence. No empate, a lápide perde e, entre dois conteúdos, vence o maior em
 // ordem de texto: os dois aparelhos chegam ao mesmo resultado sem combinar nada.
 function vencedor(x: Lado, y: Lado): Lado {
-  if (x.carimbo !== y.carimbo) return x.carimbo > y.carimbo ? x : y;
+  if (x.carimbo > y.carimbo) return x;
+  if (y.carimbo > x.carimbo) return y;
   if (x.texto === undefined) return y;
   if (y.texto === undefined) return x;
-  return x.texto < y.texto ? y : x;
+  // Entre dois conteúdos fica o maior em ordem de texto: o sort sem comparador usa as unidades
+  // UTF-16, a mesma ordem do "<", igual em todo aparelho.
+  const maior = [x.texto, y.texto].sort()[1];
+  return x.texto === maior ? x : y;
 }
 
 // Junta duas cópias. A ordem dos argumentos não muda o resultado, e juntar de novo com qualquer

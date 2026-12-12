@@ -72,6 +72,13 @@ describe('salvarEntrada', () => {
     expect(e.diario['2026-12-10']?.humor).toBe(2);
   });
 
+  it('humor de 1 a 5 é mantido, inclusive nas pontas', () => {
+    for (const humor of [1, 2, 3, 4, 5]) {
+      const e = salvarEntrada(estadoWebVazio(), '2026-12-10', dados({ texto: 'x', humor }), 1);
+      expect(e.diario['2026-12-10']?.humor).toBe(humor);
+    }
+  });
+
   it('humor inválido vira nulo', () => {
     for (const humor of [0, 6, 2.5]) {
       const e = salvarEntrada(estadoWebVazio(), '2026-12-10', dados({ texto: 'x', humor }), 1);
@@ -85,6 +92,8 @@ describe('temConteudo e diaCompleto', () => {
 
   it('temConteudo ignora espaços', () => {
     expect(temConteudo(entrada({ texto: '  ' }))).toBe(false);
+    expect(temConteudo(entrada({ entregue: '  ' }))).toBe(false);
+    expect(temConteudo(entrada({ otimizado: '  ' }))).toBe(false);
     expect(temConteudo(entrada({ texto: 'a' }))).toBe(true);
     expect(temConteudo(entrada({ humor: 1 }))).toBe(true);
   });
@@ -94,6 +103,7 @@ describe('temConteudo e diaCompleto', () => {
     expect(diaCompleto(entrada({ entregue: 'a' }))).toBe(false);
     expect(diaCompleto(entrada({ otimizado: 'b' }))).toBe(false);
     expect(diaCompleto(entrada({ entregue: ' ', otimizado: 'b' }))).toBe(false);
+    expect(diaCompleto(entrada({ entregue: 'a', otimizado: ' ' }))).toBe(false);
   });
 });
 

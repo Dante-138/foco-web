@@ -42,7 +42,8 @@ function ocorreEm(evento: Evento, dia: DataIso): boolean {
   }
 }
 
-const ordemDoDia = (o: Ocorrencia): string => `${o.data} ${o.evento.inicio ?? '00:00'} ${o.evento.inicio ? '1' : '0'}`;
+// Dia inteiro tem a chave "data ", prefixo de qualquer "data hora": vem primeiro no dia.
+const ordemDoDia = (o: Ocorrencia): string => `${o.data} ${o.evento.inicio ?? ''}`;
 
 // Ocorrências entre "de" e "ate" (datas incluídas), em ordem de data e hora; evento de dia
 // inteiro vem antes dos com hora no mesmo dia.
@@ -137,9 +138,9 @@ export interface ItemAgenda {
   cor: CorNota | null; // só evento
 }
 
-const ORDEM_TIPO: Record<TipoItem, number> = { evento: 0, tarefa: 1, rotina: 2 };
-
-const ordemDoItem = (i: ItemAgenda): string => `${i.data} ${i.hora ?? ''} ${String(ORDEM_TIPO[i.tipo])}`;
+// Empate de data e hora fica na ordem em que a lista é montada (evento, tarefa, rotina); a
+// ordenação é estável.
+const ordemDoItem = (i: ItemAgenda): string => `${i.data} ${i.hora ?? ''}`;
 
 function itensDeApp(app: EstadoApp, dia: DataIso): ItemAgenda[] {
   const saida: ItemAgenda[] = [];
@@ -205,8 +206,8 @@ export const itensDoDia = (app: EstadoApp, web: EstadoWeb, dia: DataIso): ItemAg
 
 export type VisaoAgenda = 'mes' | 'semana' | 'dia';
 
-const diasNoMes = (ano: number, mes: number): number =>
-  diferencaDias(paraIso(ano, mes, 1), paraIso(mes === 12 ? ano + 1 : ano, mes === 12 ? 1 : mes + 1, 1));
+// O mês 13 de paraIso vira janeiro do ano seguinte na conta de datas.
+const diasNoMes = (ano: number, mes: number): number => diferencaDias(paraIso(ano, mes, 1), paraIso(ano, mes + 1, 1));
 
 // Intervalo mostrado: a grade de 6 semanas do mês, a semana (segunda a domingo) ou o dia.
 export function periodoDaVisao(visao: VisaoAgenda, ancora: DataIso): { de: DataIso; ate: DataIso } {

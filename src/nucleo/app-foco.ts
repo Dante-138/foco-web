@@ -105,7 +105,10 @@ const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 const textoOuNulo = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 const horaOuNula = (v: unknown): Hora | null => (ehHora(v) ? v : null);
 const dataOuNula = (v: unknown): DataIso | null => (ehDataIso(v) ? v : null);
-const numeroOu = (v: unknown, padrao: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : padrao);
+// Number.isFinite não converte: só número finito passa, então não precisa checar o tipo antes.
+const numeroOu = (v: unknown, padrao: number): number => (Number.isFinite(v) ? Number(v) : padrao);
+// O item de `validos` igual a `v`, ou null. Comparar com === já descarta valor de outro tipo.
+const dentre = (v: unknown, validos: Iterable<string>): string | null => [...validos].find((x) => x === v) ?? null;
 const dias = (v: unknown): number[] =>
   Array.isArray(v) ? [...new Set(v.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
 
@@ -127,7 +130,7 @@ const comoItemRotina = (i: Bruto, idsHabitos: ReadonlySet<string>): ItemRotina =
   tipo: i['tipo'] === 'secao' ? 'secao' : 'item',
   texto: texto(i['texto']),
   hora: horaOuNula(i['hora']),
-  habitoId: typeof i['habitoId'] === 'string' && idsHabitos.has(i['habitoId']) ? i['habitoId'] : null,
+  habitoId: dentre(i['habitoId'], idsHabitos),
 });
 
 const comoRotina = (r: Bruto, idsHabitos: ReadonlySet<string>, avisos: string[]): Rotina => ({
@@ -143,10 +146,7 @@ const comoHabito = (h: Bruto): Habito => {
   return {
     id: h['id'] as string,
     nome: texto(h['nome']) || 'Hábito',
-    cor:
-      typeof h['cor'] === 'string' && (CORES_APP as readonly string[]).includes(h['cor'])
-        ? h['cor']
-        : COR_HABITO_PADRAO,
+    cor: dentre(h['cor'], CORES_APP) ?? COR_HABITO_PADRAO,
     tipo: numerico ? 'numero' : 'simnao',
     unidade: numerico ? textoOuNulo(h['unidade']) : null,
     meta: numerico ? numeroOu(h['meta'], 1) : null,
@@ -167,16 +167,14 @@ export const UNIDADES_REPETICAO = ['dia', 'semana', 'mes', 'ano'] as const;
 export const MAXIMO_DE_INTERVALOS = 99;
 export const MAXIMO_DE_ANTECEDENCIA = 30;
 
-const comoRepeticao = (v: unknown): Repeticao | null =>
-  ehObjeto(v) &&
-  typeof v['unidade'] === 'string' &&
-  (UNIDADES_REPETICAO as readonly string[]).includes(v['unidade']) &&
-  typeof v['cada'] === 'number' &&
-  Number.isInteger(v['cada']) &&
-  v['cada'] >= 1 &&
-  v['cada'] <= MAXIMO_DE_INTERVALOS
-    ? { cada: v['cada'], unidade: v['unidade'] }
-    : null;
+const comoRepeticao = (v: unknown): Repeticao | null => {
+  if (!ehObjeto(v)) return null;
+  const unidade = dentre(v['unidade'], UNIDADES_REPETICAO);
+  const cada = Number(v['cada']);
+  // Number.isInteger não converte: texto como '3' não passa.
+  const cadaValido = Number.isInteger(v['cada']) && cada >= 1 && cada <= MAXIMO_DE_INTERVALOS;
+  return unidade !== null && cadaValido ? { cada, unidade } : null;
+};
 
 // Dias inteiros de 1 a 30, sem repetir, em ordem.
 const avisosDaTarefa = (v: unknown): number[] =>
@@ -187,7 +185,7 @@ const avisosDaTarefa = (v: unknown): number[] =>
     : [];
 
 function comoTarefa(t: Bruto, listaPadrao: string, idsListas: Set<string>, avisos: string[]): Tarefa {
-  const listaId = typeof t['listaId'] === 'string' && idsListas.has(t['listaId']) ? t['listaId'] : listaPadrao;
+  const listaId = dentre(t['listaId'], idsListas) ?? listaPadrao;
   const prazo = dataOuNula(t['prazo']);
   return {
     id: t['id'] as string,
@@ -211,7 +209,8 @@ const comoPausa = (p: Bruto): Pausa | null => {
   const ate = dataOuNula(p['ate']);
   if (!de || !ate) return null;
   // Datas invertidas viram o intervalo certo, como o emOrdem do app.
-  const [inicio, fim] = de <= ate ? [de, ate] : [ate, de];
+  // sort() sem função compara como texto, e datas ISO ordenam como texto.
+  const [inicio = de, fim = ate] = [de, ate].sort();
   return { id: p['id'] as string, nome: texto(p['nome']) || 'Pausa', de: inicio, ate: fim };
 };
 
@@ -229,7 +228,7 @@ function mapaPorDia<T>(valor: unknown, aceitar: (v: unknown) => v is T): Record<
 }
 
 const ehRegistro = (v: unknown): v is Registro =>
-  v === 'feito' || v === 'pulado' || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
+  v === 'feito' || v === 'pulado' || (Number.isFinite(v) && Number(v) >= 0);
 const ehTextoCheio = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 function marcas(valor: unknown): EstadoApp['marcasRotina'] {
@@ -276,8 +275,7 @@ export function sanearApp(bruto: unknown, gerarId: () => string): { estado: Esta
   const listas = listasDe(b, gerarId, avisos);
   const idsListas = new Set(listas.map((l) => l.id));
   const primeira = listas[0].id;
-  const listaAtiva =
-    typeof b['listaAtiva'] === 'string' && (idsListas.has(b['listaAtiva']) || b['listaAtiva'] === 'estrela');
+  const listaAtiva = b['listaAtiva'] === 'estrela' ? 'estrela' : (dentre(b['listaAtiva'], idsListas) ?? primeira);
   const extras: Record<string, unknown> = {};
   for (const [chave, valor] of Object.entries(b)) if (!CAMPOS.includes(chave)) extras[chave] = valor;
   const habitos = comId(b['habitos'], 'hábitos', avisos).map(comoHabito);
@@ -295,7 +293,7 @@ export function sanearApp(bruto: unknown, gerarId: () => string): { estado: Esta
     notasHabito: mapaPorDia(b['notasHabito'], ehTextoCheio),
     pausas: comId(b['pausas'], 'pausas', avisos).flatMap((p) => comoPausa(p) ?? []),
     listas,
-    listaAtiva: listaAtiva ? (b['listaAtiva'] as string) : primeira,
+    listaAtiva,
     tarefas: comId(b['tarefas'], 'tarefas', avisos).map((t) => comoTarefa(t, primeira, idsListas, avisos)),
     extras,
   };
@@ -317,7 +315,7 @@ export function lerBackupApp(entrada: string, gerarId: () => string): ResultadoB
   try {
     dados = JSON.parse(bruto);
   } catch {
-    return { ok: false, motivo: 'ilegivel' };
+    // Texto que não é JSON: dados fica indefinido e cai em 'ilegivel' logo abaixo.
   }
   if (!ehObjeto(dados)) return { ok: false, motivo: 'ilegivel' };
   if (!COLECOES.some((c) => Array.isArray(dados[c]))) return { ok: false, motivo: 'nao-e-backup' };

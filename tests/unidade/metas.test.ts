@@ -88,6 +88,27 @@ describe('periodoAnterior e periodoSeguinte', () => {
     expect(periodoSeguinte('mes', 'lixo')).toBe('lixo');
     expect(periodoAnterior('semana', '2026-12')).toBe('2026-12');
   });
+
+  it('período com texto antes ou depois do formato volta como veio', () => {
+    const lixos: [Horizonte, string][] = [
+      ['ano', '2026'],
+      ['trimestre', '2026-T4'],
+      ['mes', '2026-12'],
+      ['semana', '2026-W50'],
+    ];
+    for (const [h, p] of lixos) {
+      expect(periodoSeguinte(h, `x${p}`)).toBe(`x${p}`);
+      expect(periodoSeguinte(h, `${p}x`)).toBe(`${p}x`);
+      expect(periodoAnterior(h, `x${p}`)).toBe(`x${p}`);
+      expect(periodoAnterior(h, `${p}x`)).toBe(`${p}x`);
+    }
+  });
+
+  it('o ano sempre sai com quatro dígitos', () => {
+    expect(periodoAnterior('ano', '1000')).toBe('0999');
+    expect(periodoAnterior('trimestre', '1000-T1')).toBe('0999-T4');
+    expect(periodoAnterior('mes', '1000-01')).toBe('0999-12');
+  });
 });
 
 describe('rotuloPeriodo', () => {
@@ -101,6 +122,17 @@ describe('rotuloPeriodo', () => {
 
   it('período inválido volta como veio', () => {
     expect(rotuloPeriodo('mes', '2026-13')).toBe('2026-13');
+  });
+
+  it('período com texto antes ou depois do formato volta como veio', () => {
+    expect(rotuloPeriodo('ano', 'x2026')).toBe('x2026');
+    expect(rotuloPeriodo('ano', '2026x')).toBe('2026x');
+    expect(rotuloPeriodo('trimestre', 'x2026-T4')).toBe('x2026-T4');
+    expect(rotuloPeriodo('trimestre', '2026-T4x')).toBe('2026-T4x');
+    expect(rotuloPeriodo('mes', 'x2026-12')).toBe('x2026-12');
+    expect(rotuloPeriodo('mes', '2026-12x')).toBe('2026-12x');
+    expect(rotuloPeriodo('semana', 'x2026-W50')).toBe('x2026-W50');
+    expect(rotuloPeriodo('semana', '2026-W50x')).toBe('2026-W50x');
   });
 });
 
@@ -216,6 +248,16 @@ describe('definirProgresso e concluirMeta', () => {
     expect(concluirMeta(parcial, 'a', false)).toBe(parcial);
     expect(concluirMeta(parcial, 'x', true)).toBe(parcial);
   });
+
+  it('corrige a marca de feita mesmo quando o progresso já está certo', () => {
+    const com100 = (progresso: number, feita: boolean): EstadoWeb => {
+      const e = com('a');
+      return { ...e, metas: e.metas.map((m) => ({ ...m, progresso, feita })) };
+    };
+    expect(concluirMeta(com100(100, false), 'a', true).metas[0]).toMatchObject({ feita: true, progresso: 100 });
+    expect(concluirMeta(com100(0, true), 'a', false).metas[0]).toMatchObject({ feita: false, progresso: 0 });
+    expect(definirProgresso(com100(100, false), 'a', 100).metas[0]).toMatchObject({ feita: true, progresso: 100 });
+  });
 });
 
 describe('salvarRevisao', () => {
@@ -243,5 +285,19 @@ describe('salvarRevisao', () => {
   it('vazio sem revisão existente não muda nada', () => {
     const e = estadoWebVazio();
     expect(salvarRevisao(e, '2026-W50', { bem: '', melhorar: '', foco: '' }, 2)).toBe(e);
+  });
+
+  it('um campo preenchido basta para gravar, seja qual for', () => {
+    const vazio = { bem: '', melhorar: '', foco: '' };
+    for (const campo of ['bem', 'melhorar', 'foco'] as const) {
+      const e = salvarRevisao(estadoWebVazio(), '2026-W50', { ...vazio, [campo]: 'x' }, 3);
+      expect(e.revisoes['2026-W50']).toEqual({ semana: '2026-W50', ...vazio, [campo]: 'x', editadaEm: 3 });
+    }
+  });
+
+  it('campos só com espaços contam como vazios, em qualquer um deles', () => {
+    const e = estadoWebVazio();
+    expect(salvarRevisao(e, '2026-W50', { bem: ' ', melhorar: ' ', foco: ' ' }, 2)).toBe(e);
+    expect(salvarRevisao(e, '2026-W50', { bem: '', melhorar: '\t', foco: '\n ' }, 2)).toBe(e);
   });
 });

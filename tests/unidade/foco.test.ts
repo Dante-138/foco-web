@@ -36,6 +36,14 @@ describe('predefinições e estado inicial', () => {
     ]);
   });
 
+  it('cada predefinição tem id e rótulo próprios para a tela', () => {
+    expect(PREDEFINICOES.map((p) => [p.id, p.rotulo])).toEqual([
+      ['25-5', '25 / 5'],
+      ['50-10', '50 / 10'],
+      ['90-15', '90 / 15'],
+    ]);
+  });
+
   it('começa ocioso em 25 min com pausa de 5', () => {
     expect(timerInicial()).toEqual({
       estado: 'ocioso',
@@ -109,6 +117,12 @@ describe('iniciar, pausar, retomar e zerar', () => {
     expect(terminou(timerInicial(), T0 + 999 * MIN)).toBe(false);
   });
 
+  it('timer pausado sem tempo restante não conta como terminado', () => {
+    const t = { ...iniciarTimer({ minutos: 1, rotulo: '', agora: T0 }), estado: 'pausado' as const, decorridoMs: MIN };
+    expect(restanteMs(t, T0)).toBe(0);
+    expect(terminou(t, T0)).toBe(false);
+  });
+
   it('zerar volta ao foco escolhido, parado, mantendo o rótulo', () => {
     const t = iniciarTimer({ minutos: 50, rotulo: 'Tese', agora: T0, pausaMin: 10 });
     expect(zerarTimer(pausarTimer(t, T0 + MIN))).toEqual({ ...timerOcioso(50, 10), rotulo: 'Tese' });
@@ -159,6 +173,12 @@ describe('registrar sessão', () => {
     expect(registrarSessao(web, { id: 'p', timer: pausa, agora: T0 })).toBe(web);
     const uma = registrarSessao(web, { id: 's1', timer: foco, agora: T0 });
     expect(registrarSessao(uma, { id: 's1', timer: foco, agora: T0 })).toBe(uma);
+  });
+
+  it('id novo entra mesmo com outras sessões já guardadas', () => {
+    const uma = registrarSessao(estadoWebVazio(), { id: 's1', timer: foco, agora: T0 });
+    const duas = registrarSessao(uma, { id: 's2', timer: foco, agora: T0 + 30 * MIN });
+    expect(duas.sessoesFoco.map((s) => s.id)).toEqual(['s1', 's2']);
   });
 });
 

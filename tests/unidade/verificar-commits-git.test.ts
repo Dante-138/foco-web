@@ -1,11 +1,12 @@
 // O portão de commits pela linha de comando, num repositório git de verdade:
 // prova que o autor de cada commit vem do git log, commit por commit.
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { ambienteSemGit, gitEm } from '../../tools/ambiente-git.ts';
 
 const SCRIPT = resolve('tools/verificar-commits.ts');
 const ROBO = 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>';
@@ -15,7 +16,7 @@ const MENSAGEM = `build: bump the npm group with 2 updates\n\nBumps eslint.\n\n$
 let pasta = '';
 
 function git(...argumentos: string[]): string {
-  return execFileSync('git', argumentos, { cwd: pasta, encoding: 'utf8' }).trim();
+  return gitEm(pasta, ...argumentos);
 }
 
 function commit(mensagem: string, autor?: string): string {
@@ -27,7 +28,7 @@ function rodar(base: string): { status: number | null; saida: string } {
   const r = spawnSync(process.execPath, [SCRIPT, base], {
     cwd: pasta,
     encoding: 'utf8',
-    env: { ...process.env, ARQUIVO_TERMOS_PROIBIDOS: join(pasta, 'nao-existe.txt') },
+    env: { ...ambienteSemGit(), ARQUIVO_TERMOS_PROIBIDOS: join(pasta, 'nao-existe.txt') },
   });
   return { status: r.status, saida: r.stdout + r.stderr };
 }

@@ -239,6 +239,16 @@ describe('etiquetas', () => {
     const r = adicionarEtiqueta([nota('a')], 'a', '  Trabalho  extra ', 5);
     expect(r[0]).toMatchObject({ etiquetas: ['Trabalho extra'], editadaEm: 5 });
   });
+  test('adiciona na nota do id, mesmo que outra já tenha a etiqueta', () => {
+    const l = [nota('a', { etiquetas: ['casa'] }), nota('b')];
+    const r = adicionarEtiqueta(l, 'b', 'casa', 5);
+    expect(r[0]).toBe(l[0]);
+    expect(r[1]).toMatchObject({ etiquetas: ['casa'], editadaEm: 5 });
+  });
+  test('etiqueta nova entra depois das que a nota já tem', () => {
+    const l = [nota('a', { etiquetas: ['Ação'] })];
+    expect(adicionarEtiqueta(l, 'a', 'nova', 5)[0]).toMatchObject({ etiquetas: ['Ação', 'nova'], editadaEm: 5 });
+  });
   test('ignora vazia, repetida (sem acento e caixa) e id inexistente', () => {
     const l = [nota('a', { etiquetas: ['Ação'] })];
     expect(adicionarEtiqueta(l, 'a', '   ', 5)).toBe(l);
@@ -249,6 +259,12 @@ describe('etiquetas', () => {
     const l = [nota('a', { etiquetas: ['Ação', 'casa'] })];
     const r = removerEtiqueta(l, 'a', 'ACAO', 8);
     expect(r[0]).toMatchObject({ etiquetas: ['casa'], editadaEm: 8 });
+  });
+  test('remove na nota do id, e não na primeira da lista', () => {
+    const l = [nota('a'), nota('b', { etiquetas: ['casa', 'rua'] })];
+    const r = removerEtiqueta(l, 'b', 'casa', 8);
+    expect(r[0]).toBe(l[0]);
+    expect(r[1]).toMatchObject({ etiquetas: ['rua'], editadaEm: 8 });
   });
   test('remover o que não existe devolve a mesma lista', () => {
     const l = [nota('a', { etiquetas: ['casa'] })];
@@ -270,6 +286,7 @@ describe('etiquetas', () => {
   test('temEtiqueta', () => {
     expect(temEtiqueta(nota('a', { etiquetas: ['Ação'] }), 'acao')).toBe(true);
     expect(temEtiqueta(nota('a'), 'acao')).toBe(false);
+    expect(temEtiqueta(nota('a', { etiquetas: ['Ação'] }), 'outra')).toBe(false);
   });
 });
 
@@ -289,6 +306,12 @@ describe('buscarNotas', () => {
     expect(ids(buscarNotas(l, 'acoes'))).toEqual(['x']);
     expect(ids(buscarNotas(l, 'PAO'))).toEqual(['c']);
     expect(ids(buscarNotas(l, 'trabalho'))).toEqual(['e']);
+  });
+  test('a busca não junta o fim de um campo com o começo do próximo', () => {
+    expect(buscarNotas(l, 'reuniaopauta')).toEqual([]);
+    const dois = [lista('d', ['1', 'comprar', false], ['2', 'pão', false])];
+    expect(buscarNotas(dois, 'comprarpao')).toEqual([]);
+    expect(ids(buscarNotas(dois, 'comprar pao'))).toEqual(['d']);
   });
   test('todas as palavras precisam aparecer', () => {
     expect(ids(buscarNotas(l, 'comprar pao'))).toEqual(['c']);
