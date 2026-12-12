@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
 // Versão e commit gravados no app: quem testa vê exatamente qual build está aberto.
@@ -27,12 +28,15 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
+  // Site instalável: o manifest e o service worker (este com uma política Trusted Types própria).
+  "manifest-src 'self'",
+  "worker-src 'self'",
   // Drive e Agenda do Google (sincronia e leitura da agenda).
   "connect-src 'self' https://www.googleapis.com",
   "base-uri 'none'",
   "form-action 'none'",
   "require-trusted-types-for 'script'",
-  "trusted-types 'none'",
+  'trusted-types foco-sw',
 ].join('; ');
 
 function politicaDeSeguranca(): Plugin {
@@ -52,5 +56,16 @@ export default defineConfig({
   },
   base: './',
   plugins: [politicaDeSeguranca()],
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    rolldownOptions: {
+      // O service worker é uma segunda entrada: sai como sw.js, sem hash no nome (o navegador o
+      // procura nesse endereço) e sem importar de outros arquivos (service worker clássico).
+      input: {
+        index: fileURLToPath(new URL('index.html', import.meta.url)),
+        sw: fileURLToPath(new URL('src/sw.ts', import.meta.url)),
+      },
+      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+    },
+  },
 });
