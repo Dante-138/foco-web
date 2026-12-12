@@ -205,7 +205,9 @@ export function buscarNotas(notas: Nota[], consulta: string): Nota[] {
     .filter((p) => p !== '');
   if (palavras.length === 0) return notas;
   return notas.filter((n) => {
-    const alvo = normalizar([n.titulo, n.texto, ...(n.checklist ?? []).map((i) => i.texto), ...n.etiquetas].join('\n'));
+    // Sem checklist o item vira undefined, que o join lê como vazio; normalizar junta os espaços.
+    const itens = n.checklist?.map((i) => i.texto).join('\n');
+    const alvo = normalizar([n.titulo, n.texto, itens, ...n.etiquetas].join('\n'));
     return palavras.every((p) => alvo.includes(p));
   });
 }
