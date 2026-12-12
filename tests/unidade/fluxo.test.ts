@@ -397,10 +397,10 @@ describe('tarefaParaHabito', () => {
   });
 
   it('o nome do hábito cabe no limite, cortado em fim de palavra, e o título da tarefa fica inteiro', () => {
-    const titulo = 'abcde '.repeat(33).trimEnd();
+    const titulo = 'abcdefg '.repeat(25).trimEnd();
     const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo }] });
     const r = tarefaParaHabito(base, ids, 1000);
-    expect(r.habitos[0]?.nome).toBe('abcde '.repeat(10).trimEnd());
+    expect(r.habitos[0]?.nome).toBe('abcdefg '.repeat(7).trimEnd());
     expect(r.tarefas[0]?.titulo).toBe(titulo);
   });
 
