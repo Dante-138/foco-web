@@ -2,20 +2,10 @@
 // duas listas reservadas do formato do app (ver "Listas reservadas" em docs/PONTE.md). Cada
 // passo cria o próximo item e só então fecha o anterior: sem destino criado, nada muda.
 
-import type { DataIso } from './datas.ts';
 import type { EstadoApp, Lista, Tarefa } from './app-foco.ts';
-import {
-  LIMITE_NOTAS,
-  LIMITE_TITULO,
-  concluirTarefa,
-  criarLista,
-  criarTarefa,
-  moverTarefa,
-  type NovaTarefa,
-  type OpcoesConclusao,
-} from './tarefas.ts';
-import { camposPadrao, criarHabito } from './habitos.ts';
-import { adicionarItem, ligarItem, rotinaDoDia } from './rotinas.ts';
+import { LIMITE_NOTAS, LIMITE_TITULO, criarLista, criarTarefa, moverTarefa, type NovaTarefa } from './tarefas.ts';
+import { LIMITES_HABITO, camposPadrao, criarHabito, excluirHabito } from './habitos.ts';
+import { adicionarItem, excluirItem, ligarItem } from './rotinas.ts';
 
 export const LISTA_IDEIAS = 'ideias';
 export const LISTA_PROBLEMAS = 'problemas';
@@ -93,28 +83,48 @@ export function virarTarefa(app: EstadoApp, id: string): EstadoApp {
   return origem && destino ? moverTarefa(app, id, destino.id) : app;
 }
 
-// Tarefa > hábito diário de sim ou não com o mesmo nome. A tarefa só é concluída se o hábito
-// foi criado.
+// O nome do hábito: o título da tarefa, até o limite de nome (sem deixar meio emoji no fim).
+const nomeDoHabito = (titulo: string): string => cortarEmFimDePalavra(titulo.trim(), LIMITES_HABITO.nome);
+
+// Tarefa > hábito diário de sim ou não com o nome da tarefa. A tarefa é concluída e a repetição
+// dela acaba (o hábito passa a ser a série): não nasce a próxima ocorrência. Tarefa que já estava
+// feita continua como está. Sem o hábito criado (tarefa que não existe, nome vazio ou id de hábito
+// já usado), nada muda.
 export function tarefaParaHabito(
   app: EstadoApp,
   ids: { tarefaId: string; habitoId: string },
-  opcoes: OpcoesConclusao,
+  agora: number,
 ): EstadoApp {
   const tarefa = app.tarefas.find((t) => t.id === ids.tarefaId);
   if (!tarefa) return app;
-  const campos = { ...camposPadrao(), nome: tarefa.titulo };
-  const comHabito = criarHabito(app, ids.habitoId, campos);
+  const nome = nomeDoHabito(tarefa.titulo);
+  if (nome === '') return app;
+  const comHabito = criarHabito(app, ids.habitoId, { ...camposPadrao(), nome });
   if (comHabito === app) return app;
-  return tarefa.feita ? comHabito : concluirTarefa(comHabito, tarefa.id, opcoes);
+  const concluida = tarefa.feita ? tarefa : { ...tarefa, feita: true, feitaEm: agora, repeticao: null };
+  return { ...comHabito, tarefas: comHabito.tarefas.map((t) => (t === tarefa ? concluida : t)) };
 }
 
-// Hábito > item da rotina do dia (ou da primeira rotina), ligado ao hábito. Sem o item criado
-// (id repetido ou rotina cheia), nada é ligado.
-export function habitoParaRotina(app: EstadoApp, ids: { habitoId: string; itemId: string }, hoje: DataIso): EstadoApp {
-  const habito = app.habitos.find((x) => x.id === ids.habitoId);
-  const rotina = rotinaDoDia(app, hoje) ?? app.rotinas[0];
-  if (!habito || !rotina) return app;
-  const comItem = adicionarItem(app, { rotinaId: rotina.id, id: ids.itemId, tipo: 'item', texto: habito.nome });
-  if (comItem === app) return app;
-  return ligarItem(comItem, { rotinaId: rotina.id, itemId: ids.itemId }, habito.id);
+// Desfaz tarefaParaHabito: o hábito sai com o que ganhou nesse meio-tempo (registros, notas e a
+// ligação de itens de rotina) e a tarefa volta a ser a de antes ("antes" é a tarefa como era).
+export function desfazerHabito(app: EstadoApp, desfazer: { habitoId: string; antes: Tarefa }): EstadoApp {
+  const semHabito = excluirHabito(app, desfazer.habitoId);
+  return { ...semHabito, tarefas: semHabito.tarefas.map((t) => (t.id === desfazer.antes.id ? desfazer.antes : t)) };
 }
+
+// Hábito > item no fim da rotina escolhida, com o nome do hábito e ligado a ele (marcar o item
+// marca o hábito). O hábito continua existindo. Hábito ou rotina que não existe, rotina cheia ou
+// id de item já usado: nada muda. Quem escolhe a rotina é a tela.
+export function habitoParaRotina(
+  app: EstadoApp,
+  ids: { habitoId: string; rotinaId: string; itemId: string },
+): EstadoApp {
+  const habito = app.habitos.find((x) => x.id === ids.habitoId);
+  if (!habito) return app;
+  const comItem = adicionarItem(app, { rotinaId: ids.rotinaId, id: ids.itemId, tipo: 'item', texto: habito.nome });
+  return comItem === app ? app : ligarItem(comItem, { rotinaId: ids.rotinaId, itemId: ids.itemId }, habito.id);
+}
+
+// Desfaz habitoParaRotina: tira o item criado.
+export const tirarDaRotina = (app: EstadoApp, ref: { rotinaId: string; itemId: string }): EstadoApp =>
+  excluirItem(app, ref);

@@ -36,6 +36,7 @@ import {
   type MudancaTarefa,
   type Ordem,
 } from '../nucleo/tarefas.ts';
+import { LISTA_IDEIAS, LISTA_PROBLEMAS } from '../nucleo/fluxo.ts';
 import { loja } from '../dados/loja.ts';
 import {
   abrirFolha,
@@ -53,6 +54,7 @@ import {
   vazio,
 } from '../ui/componentes.ts';
 import { h, icone, trocar } from '../ui/dom.ts';
+import { virarHabitoDaTarefa, virarTarefaDaIdeia } from './fluxo-acoes.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 import './tarefas.css';
 
@@ -519,11 +521,42 @@ function habilitarControles(c: Controles, t: Tarefa): void {
   c.concluir.textContent = t.feita ? 'Reabrir' : 'Concluir';
 }
 
+// "Virar tarefa" só aparece em tarefa de lista reservada; "Virar hábito", em toda tarefa.
+function botoesDoFluxo(
+  id: string,
+  fechar: () => void,
+  ctx: Contexto,
+): { linha: HTMLElement; atualizar: (t: Tarefa) => void } {
+  const virarDaIdeia = botao(
+    'Virar tarefa',
+    () => {
+      fechar();
+      virarTarefaDaIdeia(id);
+    },
+    { variante: 'fantasma' },
+  );
+  const virarHabito = botao(
+    'Virar hábito',
+    () => {
+      fechar();
+      virarHabitoDaTarefa(id, ctx);
+    },
+    { variante: 'fantasma' },
+  );
+  return {
+    linha: h('div', { class: 'linha-acoes linha-fluxo' }, virarDaIdeia, virarHabito),
+    atualizar: (t) => {
+      virarDaIdeia.hidden = t.listaId !== LISTA_IDEIAS && t.listaId !== LISTA_PROBLEMAS;
+    },
+  };
+}
+
 function montarDetalhes(corpo: HTMLElement, fechar: () => void, id: string, ctx: Contexto): void {
   const inicial = tarefaPorId(loja.app(), id);
   if (!inicial) return;
   const c = criarControles(inicial);
   const subs = secaoSubtarefas(id, ctx);
+  const fluxo = botoesDoFluxo(id, fechar, ctx);
   ligarControles(c, id, () => {
     const t = tarefaPorId(loja.app(), id);
     if (t) alternarConclusao(t, ctx);
@@ -536,6 +569,7 @@ function montarDetalhes(corpo: HTMLElement, fechar: () => void, id: string, ctx:
       return;
     }
     preencherControles(c, t);
+    fluxo.atualizar(t);
     subs.atualizar();
   };
   const cancelar = loja.assinar(() => {
@@ -556,6 +590,7 @@ function montarDetalhes(corpo: HTMLElement, fechar: () => void, id: string, ctx:
     ),
     campo('Lista', c.lista),
     subs.bloco,
+    fluxo.linha,
     h(
       'div',
       { class: 'linha-acoes tarefas-rodape' },

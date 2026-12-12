@@ -343,6 +343,12 @@ a {
   margin-top: 16px;
 }
 
+/* Os botões do fluxo (virar tarefa, virar hábito, pôr na rotina): linha própria acima do rodapé. */
+.linha-fluxo {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
 /* ------------------------------------------------------- blocos e grades */
 
 .grade {

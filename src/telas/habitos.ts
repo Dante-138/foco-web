@@ -45,6 +45,7 @@ import {
   vazio,
 } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
+import { porHabitoNaRotina } from './fluxo-acoes.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 
 const SEMANAS_DO_MAPA = 16;
@@ -460,6 +461,22 @@ function acoesDoHabito(habito: Habito, fechar: () => void): HTMLElement {
   );
 }
 
+// "Pôr na rotina" fica numa linha própria acima do rodapé, só se existe rotina.
+function linhaDoFluxo(habito: Habito, fechar: () => void, ctx: Contexto): HTMLElement | null {
+  if (loja.app().rotinas.length === 0) return null;
+  return h(
+    'div',
+    { class: 'linha-acoes linha-fluxo' },
+    botao(
+      'Pôr na rotina',
+      () => {
+        porHabitoNaRotina(habito, fechar, ctx);
+      },
+      { variante: 'fantasma' },
+    ),
+  );
+}
+
 // ------------------------------------------------- mapa de calor e notas
 
 const plural = (n: number): string => `${n} ${n === 1 ? 'dia' : 'dias'}`;
@@ -626,6 +643,7 @@ function abrirHabito(amb: Ambiente, id: string | null): void {
     trocar(
       corpo,
       formulario(amb, id, valores, fechar),
+      habito ? linhaDoFluxo(habito, fechar, amb.ctx) : null,
       habito ? acoesDoHabito(habito, fechar) : null,
       habito ? painelDoHabito(amb, habito.id) : null,
     );

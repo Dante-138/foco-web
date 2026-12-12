@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { novoId } from '../../src/nucleo/ids.ts';
 import { expect, test } from './fixtures.ts';
 
 // Data fixa: o relógio do navegador é congelado para o teste não depender do dia.
@@ -663,4 +664,299 @@ test('sem lista comum, a tela avisa a causa, mantém o texto e não cria tarefa 
   await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(2);
   await expect(caixa(page, 'Problemas').locator('li')).toHaveCount(1);
   await expect(caixa(page, 'Tarefas de hoje').locator('li')).toHaveCount(0);
+});
+
+// ------------------------------------------------- fluxo: virar tarefa, virar hábito, pôr na rotina
+
+// O que os testes do fluxo leem do que o site guardou (só os campos conferidos).
+interface Salvo {
+  tarefas: { id: string; listaId: string; feita: boolean; repeticao: { cada: number; unidade: string } | null }[];
+  habitos: { id: string; nome: string }[];
+  registros: Record<string, Record<string, unknown>>;
+  rotinas: { id: string; itens: { id: string; texto: string; habitoId: string | null }[] }[];
+}
+
+// Troca os dados do app pelo backup dado, pela tela da ponte, e volta para a tela pedida.
+async function trazerDoApp(page: Page, backup: object, depois: string): Promise<void> {
+  await page.goto('./#ponte');
+  await page.getByLabel('Backup do app').fill(JSON.stringify({ versao: 11, ...backup }));
+  await page.getByRole('button', { name: 'Trazer' }).click();
+  await page.getByRole('button', { name: 'Trocar' }).click();
+  await expect(page.locator('.cartao', { hasText: 'Trazer do app' }).locator('.ponte-resultado')).toHaveText(
+    'Importado.',
+  );
+  await page.goto(depois);
+}
+
+// O estado do app como o site guardou no navegador (a gravação sai uns 300 ms depois da mudança).
+const lerSalvo = (page: Page): Promise<Salvo | undefined> =>
+  page.evaluate(
+    () =>
+      new Promise<Salvo | undefined>((resolver, rejeitar) => {
+        const abrir = indexedDB.open('foco-web');
+        abrir.onerror = () => {
+          rejeitar(new Error('sem banco'));
+        };
+        abrir.onsuccess = () => {
+          const ler = abrir.result.transaction('chaves').objectStore('chaves').get('app');
+          ler.onsuccess = () => {
+            abrir.result.close();
+            resolver(ler.result as Salvo | undefined);
+          };
+        };
+      }),
+  );
+
+async function esperarSalvo(page: Page, confere: (e: Salvo) => boolean): Promise<void> {
+  await expect
+    .poll(async () => {
+      const guardado = await lerSalvo(page);
+      return guardado !== undefined && confere(guardado);
+    })
+    .toBe(true);
+}
+
+// Só depois de esperarSalvo: a primeira gravação ainda pode não ter saído.
+async function salvo(page: Page): Promise<Salvo> {
+  const guardado = await lerSalvo(page);
+  if (!guardado) throw new Error('o site ainda não guardou nada');
+  return guardado;
+}
+
+// O aviso fica no corpo da página, atrás de qualquer folha aberta: "visível" não olha o que está
+// por cima, então confere o que se vê no centro dele.
+async function avisoPorCima(page: Page, texto: string): Promise<void> {
+  const alvo = page.locator('.aviso', { hasText: texto });
+  await expect(alvo).toBeVisible();
+  await expect
+    .poll(async () =>
+      (
+        await alvo.evaluateAll((els) =>
+          els.map((el) => {
+            const retangulo = el.getBoundingClientRect();
+            const topo = document.elementFromPoint(
+              retangulo.x + retangulo.width / 2,
+              retangulo.y + retangulo.height / 2,
+            );
+            return topo === el || el.contains(topo);
+          }),
+        )
+      ).includes(true),
+    )
+    .toBe(true);
+}
+
+// O aviso dura 6 s: tira o que sobrou do anterior para o próximo ser o novo.
+const semAviso = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    document.querySelectorAll('.aviso').forEach((el) => {
+      el.remove();
+    });
+  });
+
+const folhasAbertas = (page: Page) => page.locator('dialog[open]');
+
+const LISTAS = [{ id: 'l1', nome: 'Casa' }];
+
+test('Virar hábito na folha da tarefa cria o hábito, encerra a repetição e o Desfazer devolve', async ({ page }) => {
+  const repeticao = { cada: 1, unidade: 'dia' };
+  await trazerDoApp(
+    page,
+    {
+      listas: LISTAS,
+      tarefas: [
+        { id: 't1', listaId: 'l1', titulo: 'Beber água', prazo: '2026-12-11', repeticao },
+        { id: 't2', listaId: 'l1', titulo: 'Outra tarefa' },
+      ],
+    },
+    './#tarefas',
+  );
+  await page.getByText('Beber água', { exact: true }).click();
+  await expect(folhasAbertas(page).getByRole('button', { name: 'Virar tarefa' })).toHaveCount(0);
+  await folhasAbertas(page).getByRole('button', { name: 'Virar hábito' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await avisoPorCima(page, 'Virou hábito');
+  await esperarSalvo(page, (e) => e.habitos.length === 1);
+  const feito = await salvo(page);
+  expect(feito.habitos[0]?.nome).toBe('Beber água');
+  expect(feito.tarefas.map((t) => [t.id, t.feita, t.repeticao])).toEqual([
+    ['t1', true, null],
+    ['t2', false, null],
+  ]);
+
+  await page.locator('.aviso').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarSalvo(page, (e) => e.habitos.length === 0);
+  const desfeito = await salvo(page);
+  expect(desfeito.tarefas.map((t) => [t.id, t.feita, t.repeticao])).toEqual([
+    ['t1', false, repeticao],
+    ['t2', false, null],
+  ]);
+});
+
+test('Virar hábito recusado pelo núcleo não avisa nem oferece Desfazer e o hábito de antes fica', async ({ page }) => {
+  // O id do hábito novo sai de Math.random e Date.now: fixos, o teste sabe qual id vai sair e
+  // semeia um hábito que já o usa, o que faz o núcleo recusar.
+  const instante = HOJE.getTime();
+  const idRepetido = novoId(() => 0, instante);
+  const repeticao = { cada: 1, unidade: 'dia' };
+  const registros = { '2026-12-09': 'feito', '2026-12-10': 'feito' };
+  await trazerDoApp(
+    page,
+    {
+      listas: LISTAS,
+      habitos: [{ id: idRepetido, nome: 'Hábito antigo' }],
+      registros: { [idRepetido]: registros },
+      tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Beber água', prazo: '2026-12-11', repeticao }],
+    },
+    './#tarefas',
+  );
+  await page.getByText('Beber água', { exact: true }).click();
+  await semAviso(page);
+  await page.evaluate((agora) => {
+    Math.random = () => 0;
+    Date.now = () => agora;
+  }, instante);
+  await folhasAbertas(page).getByRole('button', { name: 'Virar hábito' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await expect(page.locator('.aviso')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+  await expect(page.getByText('Beber água', { exact: true })).toBeVisible();
+  await esperarSalvo(page, (e) => e.habitos.length === 1);
+  const depois = await salvo(page);
+  expect(depois.habitos.map((x) => [x.id, x.nome])).toEqual([[idRepetido, 'Hábito antigo']]);
+  expect(depois.registros[idRepetido]).toEqual(registros);
+  expect(depois.tarefas.map((t) => [t.id, t.feita, t.repeticao])).toEqual([['t1', false, repeticao]]);
+});
+
+test('Virar tarefa só aparece na folha de uma tarefa de lista reservada e o Desfazer devolve a ideia', async ({
+  page,
+}) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [...LISTAS, { id: 'ideias', nome: 'Ideias' }],
+      tarefas: [
+        { id: 't1', listaId: 'ideias', titulo: 'Revisar o plano' },
+        { id: 't2', listaId: 'l1', titulo: 'Tarefa comum' },
+      ],
+    },
+    './#tarefas',
+  );
+  // Tarefa comum: o Virar hábito está lá, o Virar tarefa não.
+  await page.getByText('Tarefa comum', { exact: true }).click();
+  await expect(folhasAbertas(page).getByRole('button', { name: 'Virar hábito' })).toBeVisible();
+  await expect(folhasAbertas(page).getByRole('button', { name: 'Virar tarefa' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(folhasAbertas(page)).toHaveCount(0);
+
+  await page.locator('.lista-item', { has: page.locator('.lista-nome', { hasText: /^Ideias$/ }) }).click();
+  await page.getByText('Revisar o plano', { exact: true }).click();
+  await folhasAbertas(page).getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await avisoPorCima(page, 'Virou tarefa');
+  await esperarSalvo(page, (e) => e.tarefas.find((t) => t.id === 't1')?.listaId === 'l1');
+
+  await page.locator('.aviso').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarSalvo(page, (e) => e.tarefas.find((t) => t.id === 't1')?.listaId === 'ideias');
+});
+
+test('Virar tarefa sem lista comum avisa por cima da folha, sem Desfazer, e a ideia fica onde está', async ({
+  page,
+}) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [{ id: 'ideias', nome: 'Ideias' }],
+      tarefas: [{ id: 't1', listaId: 'ideias', titulo: 'Ideia solta' }],
+    },
+    './#tarefas',
+  );
+  await page.getByText('Ideia solta', { exact: true }).click();
+  await folhasAbertas(page).getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await avisoPorCima(page, 'Falta uma lista de tarefas');
+  await expect(page.locator('.aviso').getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+  await esperarSalvo(page, (e) => e.tarefas.length === 1);
+  expect((await salvo(page)).tarefas.map((t) => [t.id, t.listaId])).toEqual([['t1', 'ideias']]);
+  await expect(page.getByText('Ideia solta', { exact: true })).toBeVisible();
+});
+
+const HABITO = { id: 'h1', nome: 'Beber água' };
+const ITEM = (id: string) => ({ id, tipo: 'item', texto: `Linha ${id}`, hora: null, habitoId: null });
+
+async function abrirHabito(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Beber água' }).first().click();
+  await expect(folhasAbertas(page)).toHaveCount(1);
+}
+
+test('Pôr na rotina não aparece na folha do hábito quando não existe rotina', async ({ page }) => {
+  await trazerDoApp(page, { listas: LISTAS, habitos: [HABITO], rotinas: [] }, './#habitos');
+  await abrirHabito(page);
+  await expect(folhasAbertas(page).getByRole('button', { name: 'Arquivar' })).toBeVisible();
+  await expect(folhasAbertas(page).getByRole('button', { name: 'Pôr na rotina' })).toHaveCount(0);
+});
+
+test('Pôr na rotina com uma rotina só põe nela e o Desfazer tira o item', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    { listas: LISTAS, habitos: [HABITO], rotinas: [{ id: 'r1', nome: 'Manhã', itens: [ITEM('i0')] }] },
+    './#habitos',
+  );
+  await abrirHabito(page);
+  await folhasAbertas(page).getByRole('button', { name: 'Pôr na rotina' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await avisoPorCima(page, 'Posto na rotina');
+  await esperarSalvo(page, (e) => e.rotinas[0]?.itens.length === 2);
+  const feito = await salvo(page);
+  expect(feito.rotinas[0]?.itens.map((i) => [i.texto, i.habitoId])).toEqual([
+    ['Linha i0', null],
+    ['Beber água', 'h1'],
+  ]);
+
+  await page.locator('.aviso').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarSalvo(page, (e) => e.rotinas[0]?.itens.length === 1);
+  expect((await salvo(page)).habitos.map((x) => x.id)).toEqual(['h1']);
+});
+
+test('Pôr na rotina com duas rotinas pergunta qual e põe só na escolhida', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: LISTAS,
+      habitos: [HABITO],
+      rotinas: [
+        { id: 'r1', nome: 'Manhã', itens: [ITEM('i0')] },
+        { id: 'r2', nome: 'Tarde', itens: [] },
+      ],
+    },
+    './#habitos',
+  );
+  await abrirHabito(page);
+  await folhasAbertas(page).getByRole('button', { name: 'Pôr na rotina' }).click();
+  const escolha = page.getByRole('dialog', { name: 'Pôr na rotina' });
+  await expect(escolha.locator('.hab-rotinas').getByRole('button')).toHaveText(['Manhã', 'Tarde']);
+  await escolha.getByRole('button', { name: 'Tarde' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await avisoPorCima(page, 'Posto na rotina');
+  await esperarSalvo(page, (e) => e.rotinas[1]?.itens.length === 1);
+  const feito = await salvo(page);
+  expect(feito.rotinas[1]?.itens[0]).toMatchObject({ texto: 'Beber água', habitoId: 'h1' });
+  expect(feito.rotinas[0]?.itens.map((i) => i.id)).toEqual(['i0']);
+});
+
+test('Pôr na rotina cheia avisa o limite por cima da folha, sem Desfazer, e nada muda', async ({ page }) => {
+  const cheia = Array.from({ length: 500 }, (_, i) => ITEM(`x${String(i)}`));
+  await trazerDoApp(
+    page,
+    { listas: LISTAS, habitos: [HABITO], rotinas: [{ id: 'r1', nome: 'Manhã', itens: cheia }] },
+    './#habitos',
+  );
+  await abrirHabito(page);
+  await semAviso(page);
+  await folhasAbertas(page).getByRole('button', { name: 'Pôr na rotina' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await avisoPorCima(page, 'Uma rotina pode ter até 500 linhas.');
+  await expect(page.locator('.aviso').getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+  await esperarSalvo(page, (e) => e.rotinas.length === 1);
+  expect((await salvo(page)).rotinas[0]?.itens).toHaveLength(500);
 });
