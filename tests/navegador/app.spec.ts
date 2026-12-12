@@ -34,7 +34,7 @@ test('mostra a versão e o commit do build', async ({ page }) => {
 for (const [rota, titulo] of SECOES) {
   test(`a seção ${titulo} abre pelo menu e não tem violação de acessibilidade`, async ({ page }) => {
     // A tela de teste tem 500 px: o menu lateral fica recolhido e abre pelo botão.
-    await page.getByRole('button', { name: 'Abrir menu' }).click();
+    await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.locator(`.nav-item[data-rota="${rota}"]`).click();
     await expect(page).toHaveURL(new RegExp(`#${rota}$`));
     await expect(page.locator('.tela h1').first()).toBeVisible();
@@ -46,6 +46,48 @@ for (const [rota, titulo] of SECOES) {
     expect(resultado.violations).toEqual([]);
   });
 }
+
+const ABAS = [
+  ['hoje', 'Hoje'],
+  ['habitos', 'Hábitos'],
+  ['rotinas', 'Rotinas'],
+  ['tarefas', 'Tarefas'],
+] as const;
+
+test('a barra de abas do celular tem as quatro abas do app e o Mais, e marca a aba atual', async ({ page }) => {
+  const abas = page.getByRole('navigation', { name: 'Abas' });
+  await expect(abas).toBeVisible();
+  for (const [rota, titulo] of ABAS) {
+    await expect(abas.getByRole('link', { name: titulo, exact: true })).toHaveAttribute('href', `#${rota}`);
+  }
+  await expect(abas.getByRole('button', { name: 'Mais', exact: true })).toBeVisible();
+  await expect(abas.locator('[aria-current]')).toHaveCount(1);
+  await expect(abas.getByRole('link', { name: 'Hoje', exact: true })).toHaveAttribute('aria-current', '');
+  await abas.getByRole('link', { name: 'Hábitos', exact: true }).click();
+  await expect(page).toHaveURL(/#habitos$/);
+  await expect(abas.locator('[aria-current]')).toHaveCount(1);
+  await expect(abas.getByRole('link', { name: 'Hábitos', exact: true })).toHaveAttribute('aria-current', '');
+});
+
+test('a barra de abas não tem violação de acessibilidade, nem com a lateral aberta', async ({ page }) => {
+  const analisar = async () =>
+    (await new AxeBuilder({ page }).include('.abas').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze())
+      .violations;
+  expect(await analisar()).toEqual([]);
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mais', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  expect(await analisar()).toEqual([]);
+});
+
+test('a barra de abas só existe no celular: some na janela larga e volta na estreita', async ({ page }) => {
+  await expect(page.locator('.abas')).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(page.locator('.abas')).toBeHidden();
+  await expect(page.locator('.lateral')).toBeVisible();
+  await expect(page.locator('.lateral .nav-item[data-rota="hoje"]')).toBeVisible();
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(page.locator('.abas')).toBeVisible();
+});
 
 test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await page.goto('./#ponte');

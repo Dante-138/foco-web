@@ -72,10 +72,11 @@ function menuMovel(lateral: HTMLElement): {
   abrirMenu: (aberto: boolean) => void;
 } {
   const veu = h('div', { class: 'veu' });
-  // No celular, o "Mais" da barra de abas abre o menu com as outras seções.
+  // No celular, o "Mais" da barra de abas abre o menu com as outras seções. Sem aria-label: o
+  // nome acessível é o texto visível, e o aria-expanded diz se o menu está aberto.
   const alternar = h(
     'button',
-    { class: 'aba-item', attrs: { type: 'button', 'aria-label': 'Abrir menu', 'aria-expanded': 'false' } },
+    { class: 'aba-item', attrs: { type: 'button', 'aria-expanded': 'false' } },
     h('span', { class: 'pilula' }, icone('menu')),
     h('span', { class: 'aba-rotulo' }, 'Mais'),
   );
@@ -83,7 +84,6 @@ function menuMovel(lateral: HTMLElement): {
     lateral.classList.toggle('aberta', aberto);
     document.body.classList.toggle('menu-aberto', aberto);
     alternar.setAttribute('aria-expanded', String(aberto));
-    alternar.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
   };
   alternar.addEventListener('click', () => {
     abrirMenu(!lateral.classList.contains('aberta'));
