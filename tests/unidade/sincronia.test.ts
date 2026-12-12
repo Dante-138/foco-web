@@ -13,6 +13,7 @@ import {
   pedacos,
   remontar,
   type Copia,
+  type Pedacos,
 } from '../../src/nucleo/sincronia.ts';
 
 const c = (...partes: string[]): string => JSON.stringify(partes);
@@ -48,6 +49,56 @@ describe('pedacos', () => {
       [c('ordem', 'tarefas'), '[]'],
       [c('ordem', 'rotinas'), '[]'],
     ]);
+  });
+
+  it('ignora item, dono ou mapa nulo e mapa que é lista', () => {
+    const p = pedacos(
+      {
+        tarefas: [null, { id: 't1' }],
+        registros: { h1: null, h2: { '2026-12-10': 'feito' } },
+        notasHabito: [{ '2026-12-10': 'x' }],
+        habitos: null,
+      },
+      ESQUEMA_APP,
+    );
+    expect([...p.entries()]).toEqual([
+      [c('item', 'tarefas', 't1'), '{"id":"t1"}'],
+      [c('ordem', 'tarefas'), '["t1"]'],
+      [c('celula', 'registros', 'h2', '2026-12-10'), '"feito"'],
+      [c('ordem', 'habitos'), '[]'],
+    ]);
+  });
+
+  it.each(['versao', 'aba', 'listaAtiva', 'rotinaAtiva', 'rotinaDoDiaEm'])(
+    'no app, %s é só deste aparelho e não vira pedaço',
+    (chave) => {
+      expect(pedacos({ [chave]: 'x' }, ESQUEMA_APP).size).toBe(0);
+    },
+  );
+
+  it.each(['rotinas', 'habitos', 'pausas', 'listas', 'tarefas'])('no app, %s é uma coleção', (chave) => {
+    const p = pedacos({ [chave]: [{ id: 'i1' }] }, ESQUEMA_APP);
+    expect([...p.keys()]).toEqual([c('item', chave, 'i1'), c('ordem', chave)]);
+  });
+
+  it.each(['registros', 'notasHabito'])('no app, %s é um mapa de dias', (chave) => {
+    const p = pedacos({ [chave]: { h1: { d1: 1 } } }, ESQUEMA_APP);
+    expect([...p.keys()]).toEqual([c('celula', chave, 'h1', 'd1')]);
+  });
+
+  it.each(['notas', 'eventos', 'metas', 'alarmes', 'sessoesFoco'])('no site, %s é uma coleção', (chave) => {
+    const p = pedacos({ [chave]: [{ id: 'i1' }] }, ESQUEMA_WEB);
+    expect([...p.keys()]).toEqual([c('item', chave, 'i1'), c('ordem', chave)]);
+  });
+
+  it.each(['diario', 'revisoes'])('no site, %s é um dicionário', (chave) => {
+    const p = pedacos({ [chave]: { k1: 1 } }, ESQUEMA_WEB);
+    expect([...p.keys()]).toEqual([c('entrada', chave, 'k1')]);
+  });
+
+  it('no site, só a versão é local', () => {
+    expect(pedacos({ versao: 3 }, ESQUEMA_WEB).size).toBe(0);
+    expect([...pedacos({ aba: 'x' }, ESQUEMA_WEB).keys()]).toEqual([c('pref', 'aba')]);
   });
 
   it('divide os dicionários do site em entradas', () => {
@@ -102,6 +153,8 @@ describe('lerCaminho', () => {
     [c('outro', 'x'), false],
     ['["item","tarefas",""]', false],
     ['["item",1,"x"]', false],
+    ['["item","tarefas",1]', false],
+    ['["ordem",1]', false],
     ['{"a":1}', false],
     ['nao e json', false],
   ])('%s é %s no esquema do app', (caminho, valido) => {
@@ -144,6 +197,34 @@ describe('mesclar', () => {
     expect(mesclar(b, a, ESQUEMA_APP).pedacos.get(k)).toBe('"b"');
     expect(mesclar(lapide, a, ESQUEMA_APP).pedacos.get(k)).toBe('"a"');
     expect(mesclar(a, lapide, ESQUEMA_APP).pedacos.get(k)).toBe('"a"');
+  });
+
+  it('pedaço que não é texto conta como lápide', () => {
+    const bruta = { pedacos: new Map<string, unknown>([[k, 5]]) as unknown as Pedacos, carimbos: { [k]: 5 } };
+    expect(mesclar(bruta, copia([], {}), ESQUEMA_APP)).toEqual({ pedacos: new Map(), carimbos: { [k]: 5 } });
+  });
+
+  it('o resultado sai em ordem de caminho, seja qual for a ordem de entrada', () => {
+    const ka = c('pref', 'a');
+    const kb = c('pref', 'b');
+    const a = copia(
+      [
+        [kb, '1'],
+        [ka, '1'],
+      ],
+      { [kb]: 1, [ka]: 1 },
+    );
+    const b = copia(
+      [
+        [ka, '1'],
+        [kb, '1'],
+      ],
+      { [ka]: 1, [kb]: 1 },
+    );
+    const ab = mesclar(a, b, ESQUEMA_APP);
+    expect([...ab.pedacos.keys()]).toEqual([ka, kb]);
+    expect(Object.keys(ab.carimbos)).toEqual([ka, kb]);
+    expect(paraArquivo(ab)).toBe(paraArquivo(mesclar(b, a, ESQUEMA_APP)));
   });
 
   it('descarta caminho desconhecido e é idempotente', () => {
@@ -205,6 +286,53 @@ describe('remontar', () => {
     expect('x' in estado).toBe(false);
   });
 
+  it('não cria chave local que o aparelho não tem', () => {
+    expect(Object.keys(remontar(new Map(), {}, ESQUEMA_APP)).sort()).toEqual([
+      'habitos',
+      'listas',
+      'notasHabito',
+      'pausas',
+      'registros',
+      'rotinas',
+      'tarefas',
+    ]);
+    const herdado = Object.create({ aba: 'x' }) as Record<string, unknown>;
+    expect(Object.hasOwn(remontar(new Map(), herdado, ESQUEMA_APP), 'aba')).toBe(false);
+  });
+
+  it('o estado remontado do site só tem coleções e dicionários', () => {
+    expect(Object.keys(remontar(new Map(), {}, ESQUEMA_WEB)).sort()).toEqual([
+      'alarmes',
+      'diario',
+      'eventos',
+      'metas',
+      'notas',
+      'revisoes',
+      'sessoesFoco',
+    ]);
+  });
+
+  it('deixa graváveis os campos que remonta', () => {
+    const app = remontar(
+      new Map([
+        [c('pref', 'x'), '1'],
+        [c('celula', 'registros', 'h1', 'd1'), '1'],
+      ]),
+      {},
+      ESQUEMA_APP,
+    );
+    app['x'] = 2;
+    const registros = app['registros'] as { h1: Record<string, unknown> };
+    registros.h1['d1'] = 3;
+    registros.h1 = {};
+    expect(app['x']).toBe(2);
+    expect(registros.h1).toEqual({});
+    const web = remontar(new Map([[c('entrada', 'diario', 'd1'), '1']]), {}, ESQUEMA_WEB);
+    const diario = web['diario'] as Record<string, unknown>;
+    diario['d1'] = 4;
+    expect(diario['d1']).toBe(4);
+  });
+
   it('remonta os dicionários do site', () => {
     const juntos = new Map([[c('entrada', 'diario', '2026-12-11'), '{"entregue":"x"}']]);
     expect(remontar(juntos, {}, ESQUEMA_WEB)).toMatchObject({
@@ -241,10 +369,30 @@ describe('arquivo', () => {
     expect(lido?.pedacos).toEqual(new Map([['a', '1']]));
   });
 
+  it('o arquivo usa o formato e a versão que o app lê', () => {
+    expect(JSON.parse(paraArquivo(juntos))).toEqual({
+      formato: 'foco-sync',
+      versao: 1,
+      pedacos: { [c('pref', 'x')]: '1' },
+      carimbos: { [c('pref', 'x')]: 7 },
+    });
+    expect(deArquivo('{"formato":"foco-sync","versao":1}')).toEqual({ pedacos: new Map(), carimbos: {} });
+    expect(deArquivo('{"formato":"","versao":1}')).toBeNull();
+  });
+
   it('iguais compara pedaços e carimbos', () => {
     expect(iguais(juntos, copia([[c('pref', 'x'), '1']], { [c('pref', 'x')]: 7 }))).toBe(true);
     expect(iguais(juntos, copia([], {}))).toBe(false);
     expect(iguais(juntos, copia([[c('pref', 'x'), '2']], { [c('pref', 'x')]: 7 }))).toBe(false);
     expect(iguais(juntos, copia([[c('pref', 'x'), '1']], { [c('pref', 'x')]: 8 }))).toBe(false);
+    const maisUm = copia(
+      [
+        [c('pref', 'x'), '1'],
+        [c('pref', 'y'), '2'],
+      ],
+      { [c('pref', 'x')]: 7 },
+    );
+    expect(iguais(juntos, maisUm)).toBe(false);
+    expect(iguais(maisUm, juntos)).toBe(false);
   });
 });
