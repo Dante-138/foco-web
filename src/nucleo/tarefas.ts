@@ -163,21 +163,16 @@ export function buscarTarefas(tarefas: readonly Tarefa[], consulta: string): Tar
 
 // ---------------------------------------------------------------- ordem e grupos
 
-function porHora(a: Tarefa, b: Tarefa): number {
-  if (a.hora !== null && b.hora !== null) return a.hora.localeCompare(b.hora);
-  if (a.hora !== null) return -1;
-  if (b.hora !== null) return 1;
-  return 0;
-}
+// Quem tem valor vem antes de quem não tem; entre dois valores, a ordem de texto.
+const semValor = (v: string | null): number => Number(v === null);
+const porTexto = (x: string | null, y: string | null): number =>
+  semValor(x) - semValor(y) || (x ?? '').localeCompare(y ?? '');
+
+const porHora = (a: Tarefa, b: Tarefa): number => porTexto(a.hora, b.hora);
 
 // Com prazo primeiro (o mais próximo no topo, horário no mesmo dia), depois as sem data.
 export function porPrazo(a: Tarefa, b: Tarefa): number {
-  if (a.prazo !== null && b.prazo !== null) {
-    return a.prazo.localeCompare(b.prazo) || porHora(a, b) || a.criadaEm - b.criadaEm;
-  }
-  if (a.prazo !== null) return -1;
-  if (b.prazo !== null) return 1;
-  return a.criadaEm - b.criadaEm;
+  return porTexto(a.prazo, b.prazo) || porHora(a, b) || a.criadaEm - b.criadaEm;
 }
 
 const alfabetica = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
