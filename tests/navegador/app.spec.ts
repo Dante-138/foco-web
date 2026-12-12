@@ -92,11 +92,17 @@ test('a barra de abas só existe no celular: some na janela larga e volta na est
 test('no celular a lateral fechada não recebe foco e o Mais a abre e fecha', async ({ page }) => {
   const itens = page.locator('.lateral .nav-item');
   await expect(itens.first()).toBeHidden();
-  // Tab percorre a página inteira: em nenhum passo o foco cai dentro da lateral fechada.
-  for (let passo = 0; passo < 14; passo++) {
-    await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.lateral')))).toBe(false);
-  }
+  // Nenhum controle da lateral fechada aceita foco: todos são tentados, um por um.
+  const controles = page.locator('.lateral a, .lateral button');
+  expect(await controles.count()).toBeGreaterThan(0);
+  const aceitaramFoco = await controles.evaluateAll(
+    (lista) =>
+      lista.filter((controle) => {
+        (controle as HTMLElement).focus();
+        return document.activeElement === controle;
+      }).length,
+  );
+  expect(aceitaramFoco).toBe(0);
   await page.getByRole('button', { name: 'Mais', exact: true }).click();
   await expect(itens.first()).toBeVisible();
   await page.keyboard.press('Escape');
