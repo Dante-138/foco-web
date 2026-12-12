@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
 // Versão e commit gravados no app: quem testa vê exatamente qual build está aberto.
@@ -55,5 +56,16 @@ export default defineConfig({
   },
   base: './',
   plugins: [politicaDeSeguranca()],
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    rolldownOptions: {
+      // O service worker é uma segunda entrada: sai como sw.js, sem hash no nome (o navegador o
+      // procura nesse endereço) e sem importar de outros arquivos (service worker clássico).
+      input: {
+        index: fileURLToPath(new URL('index.html', import.meta.url)),
+        sw: fileURLToPath(new URL('src/sw.ts', import.meta.url)),
+      },
+      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+    },
+  },
 });

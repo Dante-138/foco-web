@@ -137,12 +137,6 @@ export default tseslint.config(
     },
   },
 
-  // ------------------------------------------------ service worker (public/sw.js)
-  {
-    files: ['public/sw.js'],
-    languageOptions: { globals: globals.serviceworker },
-  },
-
   // ------------------------------------------------------------------ testes
   {
     files: ['tests/**/*.ts'],

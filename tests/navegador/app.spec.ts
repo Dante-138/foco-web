@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // Data fixa: o relógio do navegador é congelado para o teste não depender do dia.
@@ -82,11 +83,78 @@ test('os dados ficam guardados depois de recarregar', async ({ page }) => {
   await expect(page.locator('.ponte-resumo')).toContainText('1 hábitos');
 });
 
+// Espera o service worker ficar ativo (sem espera fixa).
+async function esperarWorkerAtivo(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const registro = await navigator.serviceWorker.getRegistration();
+        return registro?.active?.state ?? 'sem worker';
+      }),
+    )
+    .toBe('activated');
+}
+
 test('é instalável: manifest e service worker registrados sem violar a CSP', async ({ page }) => {
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
-  await expect
-    .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration())))
-    .toBe(true);
+  await esperarWorkerAtivo(page);
+});
+
+test('abre sem internet depois da primeira visita', async ({ page, context }) => {
+  await esperarWorkerAtivo(page);
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.locator('.lateral-data')).toHaveText('sexta-feira, 11 de dezembro');
+    await expect(page.locator('.lateral-versao')).toHaveText(/^v\d+\.\d+\.\d+ · /);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test('manifest e ícones vão à rede primeiro e caem na cópia sem internet', async ({ page, context }) => {
+  await esperarWorkerAtivo(page);
+  await page.reload();
+  // Cópia velha no cache: se o worker a servisse primeiro, o manifest não seria o do build.
+  await page.evaluate(async () => {
+    const cache = await caches.open('foco-web-v1');
+    await cache.put('./manifest.webmanifest', new Response('{"name":"velho"}'));
+  });
+  const nomeNoManifest = () =>
+    page.evaluate(async () => ((await (await fetch('./manifest.webmanifest')).json()) as { name: string }).name);
+  expect(await nomeNoManifest()).toBe('Foco');
+  await context.setOffline(true);
+  try {
+    expect(await nomeNoManifest()).toBe('Foco');
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test('ao ativar, o worker apaga da cópia o que a página atual não usa', async ({ page }) => {
+  await esperarWorkerAtivo(page);
+  await page.evaluate(async () => {
+    const cache = await caches.open('foco-web-v1');
+    await cache.put('./assets/index-versaoantiga.js', new Response('antigo'));
+    await caches.open('foco-web-v0');
+  });
+  // Tirar o registro e recarregar faz o navegador instalar e ativar o worker de novo.
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.getRegistration())?.unregister();
+  });
+  await page.reload();
+  await esperarWorkerAtivo(page);
+  const sobras = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open('foco-web-v1');
+      const entradas = (await cache.keys()).map((pedido) => new URL(pedido.url).pathname.split('/').pop());
+      return { caches: await caches.keys(), entradas };
+    });
+  await expect.poll(async () => (await sobras()).caches).toEqual(['foco-web-v1']);
+  const { entradas } = await sobras();
+  expect(entradas).not.toContain('index-versaoantiga.js');
+  expect(entradas).toContain('index.html');
+  expect(entradas.some((nome) => nome?.startsWith('index-') && nome.endsWith('.js'))).toBe(true);
 });
 
 test('Ctrl+K cria uma tarefa para hoje sem sair do teclado', async ({ page }) => {
