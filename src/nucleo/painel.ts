@@ -44,8 +44,9 @@ export interface TarefasDoDia {
 
 export function tarefasDoDia(app: EstadoApp, hoje: DataIso, limite = LIMITE_TAREFAS_PAINEL): TarefasDoDia {
   const todas = app.tarefas.filter((t) => ehDeHojeOuAtrasada(t, hoje)).sort(porPrazo);
-  const atrasadas = todas.filter((t) => t.prazo !== null && t.prazo < hoje).length;
-  return { itens: todas.slice(0, limite), total: todas.length, atrasadas, deHoje: todas.length - atrasadas };
+  // Todas têm prazo até hoje, então quem não vence hoje está atrasada.
+  const deHoje = todas.filter((t) => t.prazo === hoje).length;
+  return { itens: todas.slice(0, limite), total: todas.length, atrasadas: todas.length - deHoje, deHoje };
 }
 
 // ---------------------------------------------------------------- hábitos
