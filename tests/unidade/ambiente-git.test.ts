@@ -30,6 +30,7 @@ test('com GIT_DIR e GIT_WORK_TREE no ambiente, o git age na pasta e a isca não 
   gitEm(pasta, 'init', '--quiet');
   gitEm(pasta, 'config', 'user.name', 'Pessoa');
   gitEm(pasta, 'config', 'user.email', 'pessoa@exemplo.com');
+  gitEm(pasta, 'config', 'commit.gpgsign', 'false');
   gitEm(pasta, 'commit', '--quiet', '--allow-empty', '-m', 'chore: start');
 
   expect(existsSync(join(pasta, '.git'))).toBe(true);
