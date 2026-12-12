@@ -54,7 +54,7 @@ export function lerBackupSite(entrada: string, gerarId: () => string): Resultado
   try {
     dados = JSON.parse(bruto);
   } catch {
-    return { ok: false, motivo: 'ilegivel' };
+    // Texto que não é JSON: dados fica sem valor e cai no "ilegível" logo abaixo.
   }
   if (!ehObjeto(dados)) return { ok: false, motivo: 'ilegivel' };
   if (dados['formato'] !== FORMATO_BACKUP_SITE) return { ok: false, motivo: 'nao-e-backup' };
