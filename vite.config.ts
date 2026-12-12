@@ -28,6 +28,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
+  "font-src 'self'",
   // Site instalável: o manifest e o service worker (este com uma política Trusted Types própria).
   "manifest-src 'self'",
   "worker-src 'self'",

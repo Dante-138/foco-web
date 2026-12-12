@@ -5,6 +5,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['tests/unidade/**/*.test.ts'],
+    // Os testes do verificar-commits criam repositórios git de verdade: no Windows, com o PC
+    // ocupado (build e outros testes ao mesmo tempo), passam dos 5 s padrão. O limite maior não
+    // muda nenhuma asserção.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
     coverage: {
       provider: 'v8',
       include: ['src/nucleo/**'],

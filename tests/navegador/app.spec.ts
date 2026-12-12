@@ -34,7 +34,7 @@ test('mostra a versão e o commit do build', async ({ page }) => {
 for (const [rota, titulo] of SECOES) {
   test(`a seção ${titulo} abre pelo menu e não tem violação de acessibilidade`, async ({ page }) => {
     // A tela de teste tem 500 px: o menu lateral fica recolhido e abre pelo botão.
-    await page.getByRole('button', { name: 'Abrir menu' }).click();
+    await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.locator(`.nav-item[data-rota="${rota}"]`).click();
     await expect(page).toHaveURL(new RegExp(`#${rota}$`));
     await expect(page.locator('.tela h1').first()).toBeVisible();
@@ -46,6 +46,118 @@ for (const [rota, titulo] of SECOES) {
     expect(resultado.violations).toEqual([]);
   });
 }
+
+const ABAS = [
+  ['hoje', 'Hoje'],
+  ['habitos', 'Hábitos'],
+  ['rotinas', 'Rotinas'],
+  ['tarefas', 'Tarefas'],
+] as const;
+
+test('a barra de abas do celular tem as quatro abas do app e o Mais, e marca a aba atual', async ({ page }) => {
+  const abas = page.getByRole('navigation', { name: 'Abas' });
+  await expect(abas).toBeVisible();
+  for (const [rota, titulo] of ABAS) {
+    await expect(abas.getByRole('link', { name: titulo, exact: true })).toHaveAttribute('href', `#${rota}`);
+  }
+  await expect(abas.getByRole('button', { name: 'Mais', exact: true })).toBeVisible();
+  await expect(abas.locator('[aria-current]')).toHaveCount(1);
+  await expect(abas.getByRole('link', { name: 'Hoje', exact: true })).toHaveAttribute('aria-current', '');
+  await abas.getByRole('link', { name: 'Hábitos', exact: true }).click();
+  await expect(page).toHaveURL(/#habitos$/);
+  await expect(abas.locator('[aria-current]')).toHaveCount(1);
+  await expect(abas.getByRole('link', { name: 'Hábitos', exact: true })).toHaveAttribute('aria-current', '');
+});
+
+test('a barra de abas não tem violação de acessibilidade, nem com a lateral aberta', async ({ page }) => {
+  const analisar = async () =>
+    (await new AxeBuilder({ page }).include('.abas').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze())
+      .violations;
+  expect(await analisar()).toEqual([]);
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mais', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  expect(await analisar()).toEqual([]);
+});
+
+test('a barra de abas só existe no celular: some na janela larga e volta na estreita', async ({ page }) => {
+  await expect(page.locator('.abas')).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(page.locator('.abas')).toBeHidden();
+  await expect(page.locator('.lateral')).toBeVisible();
+  await expect(page.locator('.lateral .nav-item[data-rota="hoje"]')).toBeVisible();
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(page.locator('.abas')).toBeVisible();
+});
+
+test('no celular a lateral fechada não recebe foco e o Mais a abre e fecha', async ({ page }) => {
+  const itens = page.locator('.lateral .nav-item');
+  await expect(itens.first()).toBeHidden();
+  // Nenhum controle da lateral fechada aceita foco: todos são tentados, um por um.
+  const controles = page.locator('.lateral a, .lateral button');
+  expect(await controles.count()).toBeGreaterThan(0);
+  const aceitaramFoco = await controles.evaluateAll(
+    (lista) =>
+      lista.filter((controle) => {
+        (controle as HTMLElement).focus();
+        return document.activeElement === controle;
+      }).length,
+  );
+  expect(aceitaramFoco).toBe(0);
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await expect(itens.first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Mais', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(itens.first()).toBeHidden();
+});
+
+test('no celular o Mais leva o foco para dentro do menu e fechar o devolve ao Mais', async ({ page }) => {
+  const mais = page.getByRole('button', { name: 'Mais', exact: true });
+  const focoNaLateral = page.locator('.lateral :focus');
+  await mais.focus();
+  await page.keyboard.press('Enter');
+  await expect(mais).toHaveAttribute('aria-expanded', 'true');
+  await expect(focoNaLateral).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+  // Escolher uma seção no menu também o fecha, e o foco não fica num link escondido.
+  await page.keyboard.press('Enter');
+  await expect(focoNaLateral).toHaveCount(1);
+  await page.locator('.lateral .nav-item[data-rota="tarefas"]').click();
+  await expect(page).toHaveURL(/#tarefas$/);
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+});
+
+test('no celular o Escape fecha uma camada por vez: a paleta aberta do menu e depois o menu', async ({ page }) => {
+  const mais = page.getByRole('button', { name: 'Mais', exact: true });
+  const botaoDaPaleta = page.locator('.lateral .botao-paleta');
+  const paleta = page.getByRole('dialog', { name: 'Buscar ou criar' });
+  const campo = paleta.getByRole('textbox', { name: 'Buscar ou criar' });
+  await mais.focus();
+  await page.keyboard.press('Enter');
+  await expect(botaoDaPaleta).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(campo).toBeFocused();
+  // O primeiro Escape é da paleta: o menu continua aberto e o foco volta ao botão que a abriu.
+  await page.keyboard.press('Escape');
+  await expect(paleta).toHaveCount(0);
+  await expect(mais).toHaveAttribute('aria-expanded', 'true');
+  await expect(botaoDaPaleta).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+  // Escolher uma seção na paleta aberta do menu fecha os dois, e o foco não fica no menu escondido.
+  await page.keyboard.press('Enter');
+  await expect(botaoDaPaleta).toBeFocused();
+  await page.keyboard.press('Enter');
+  await campo.fill('Tarefas');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#tarefas$/);
+  await expect(paleta).toHaveCount(0);
+  await expect(mais).toHaveAttribute('aria-expanded', 'false');
+  await expect(mais).toBeFocused();
+});
 
 test('a ponte traz o backup do app e mostra o resumo', async ({ page }) => {
   await page.goto('./#ponte');
@@ -127,6 +239,32 @@ test('abre sem internet depois da primeira visita', async ({ page, context }) =>
     await page.reload();
     await expect(page.locator('.lateral-data')).toHaveText('sexta-feira, 11 de dezembro');
     await expect(page.locator('.lateral-versao')).toHaveText(/^v\d+\.\d+\.\d+ · /);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test('a fonte entra na cópia na primeira visita e a tela abre com ela sem internet', async ({ page, context }) => {
+  await esperarWorkerAtivo(page);
+  // Nada foi pedido pela página com o worker no controle: a fonte só está na cópia se a
+  // instalação a baixou (o index.html a aponta pelo preload).
+  const guardada = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open('foco-web-v1');
+      return Boolean(await cache.match('./fonts/inter-latin.woff2', { ignoreVary: true }));
+    });
+  expect(await guardada()).toBe(true);
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.locator('.lateral-data')).toHaveText('sexta-feira, 11 de dezembro');
+    const estado = () =>
+      page.evaluate(async () => {
+        const resposta = await fetch('./fonts/inter-latin.woff2');
+        await document.fonts.ready;
+        return { status: resposta.status, carregada: document.fonts.check('16px Inter') };
+      });
+    await expect.poll(estado).toEqual({ status: 200, carregada: true });
   } finally {
     await context.setOffline(false);
   }
