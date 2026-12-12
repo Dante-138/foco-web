@@ -10,7 +10,7 @@ import { minutosFocadosNoDia, type DiaDe } from './foco.ts';
 import { resumoDoDia, sequencias, situacaoDoDia, valeNoDia, habitosVisiveis, type SituacaoDia } from './habitos.ts';
 import { metasDoPeriodo, periodoAtual } from './metas.ts';
 import { horarioDaRotina, marcasDoDia, progressoDoDia, rotinaDoDia, type Horario, type Progresso } from './rotinas.ts';
-import { porPrazo } from './tarefas.ts';
+import { agruparPorPrazo } from './tarefas.ts';
 import type { EstadoWeb, Meta } from './web.ts';
 
 export const LIMITE_TAREFAS_PAINEL = 7;
@@ -33,8 +33,6 @@ export function fraseDaVisao(web: EstadoWeb): string | null {
 
 // ---------------------------------------------------------------- tarefas
 
-const ehDeHojeOuAtrasada = (t: Tarefa, hoje: DataIso): boolean => !t.feita && t.prazo !== null && t.prazo <= hoje;
-
 export interface TarefasDoDia {
   itens: Tarefa[]; // atrasadas primeiro, depois as de hoje (até o limite)
   total: number; // todas as atrasadas e de hoje, com ou sem limite
@@ -43,7 +41,12 @@ export interface TarefasDoDia {
 }
 
 export function tarefasDoDia(app: EstadoApp, hoje: DataIso, limite = LIMITE_TAREFAS_PAINEL): TarefasDoDia {
-  const todas = app.tarefas.filter((t) => ehDeHojeOuAtrasada(t, hoje)).sort(porPrazo);
+  const todas = agruparPorPrazo(
+    app.tarefas.filter((t) => !t.feita),
+    hoje,
+  )
+    .filter((g) => g.chave === 'atrasadas' || g.chave === 'hoje')
+    .flatMap((g) => g.tarefas);
   // Todas têm prazo até hoje, então quem não vence hoje está atrasada.
   const deHoje = todas.filter((t) => t.prazo === hoje).length;
   return { itens: todas.slice(0, limite), total: todas.length, atrasadas: todas.length - deHoje, deHoje };
