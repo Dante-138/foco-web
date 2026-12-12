@@ -2,14 +2,18 @@
 // vite.config.ts) e o main.ts o registra. As decisões (o que guardar, o que apagar, qual
 // estratégia) são do núcleo; aqui só se executa.
 //
-// - Instalação: baixa o index.html atual e guarda ele e tudo o que ele aponta (scripts, estilos,
-//   favicon, manifest), então o site já abre offline logo após a primeira visita.
-// - Ativação: apaga da cópia o que o index.html atual não usa (arquivos com hash de versões
-//   antigas) e qualquer cache de outro nome.
-// - Páginas e arquivos sem hash (manifest, favicon, ícones): rede primeiro, cópia sem internet.
-// - Arquivos com hash (assets/): cópia primeiro. Pedidos a outros sites (Google) passam direto.
+// A regra da cópia: o index.html guardado só muda depois que tudo o que ele aponta está guardado,
+// e só depois de gravá-lo sai da cópia o que ele não usa. Se um passo falhar, a cópia anterior
+// continua inteira. Ninguém além da troca (trocar) grava o index.html.
+//
+// - Instalação: baixa o index.html atual e faz a troca.
+// - Navegação: vai à rede revalidando; com resposta 200, responde com ela e faz a troca. Sem
+//   internet, responde com o index.html guardado.
+// - Ativação: apaga caches de outro nome e assume as páginas.
+// - Arquivos com hash (assets/): cópia primeiro. O resto (manifest, favicon, ícones): rede
+//   primeiro, cópia sem internet. Pedidos a outros sites (Google) passam direto.
 
-import { arquivosDaPagina, entradasObsoletas, usaCopiaPrimeiro } from './nucleo/cache-offline.ts';
+import { arquivosDaPagina, ehPaginaDoApp, trocarCopia, usaCopiaPrimeiro, type Copia } from './nucleo/cache-offline.ts';
 
 interface EventoEstendido extends Event {
   waitUntil: (trabalho: Promise<unknown>) => void;
@@ -44,35 +48,68 @@ async function guardar(chave: string | Request, resposta: Response): Promise<voi
   await cache.put(chave, resposta);
 }
 
-async function instalar(): Promise<void> {
-  const resposta = await fetch(new Request(endereco(PAGINA), { cache: 'reload' }));
-  if (!resposta.ok) throw new Error(`index.html respondeu ${resposta.status}`);
-  const arquivos = arquivosDaPagina(await resposta.clone().text());
-  const cache = await caches.open(CACHE);
-  await cache.put(endereco(PAGINA), resposta);
-  await cache.addAll(arquivos.map((arquivo) => new Request(endereco(arquivo), { cache: 'reload' })));
+// Uma troca por vez: duas navegações ao mesmo tempo não se atravessam. Troca que falha não trava
+// as seguintes.
+let fila: Promise<unknown> = Promise.resolve();
+function naFila(trabalho: () => Promise<void>): Promise<void> {
+  const vez = fila.then(trabalho);
+  fila = vez.catch(() => undefined);
+  return vez;
 }
 
-async function limpar(): Promise<void> {
-  const cache = await caches.open(CACHE);
-  const pagina = await cache.match(endereco(PAGINA));
-  if (pagina) {
-    const mantidas = [PAGINA, ...arquivosDaPagina(await pagina.text())].map(endereco);
-    const entradas = (await cache.keys()).map((pedido) => pedido.url);
-    await Promise.all(entradasObsoletas(entradas, mantidas).map((url) => cache.delete(url)));
+async function trocar(resposta: Response): Promise<void> {
+  const arquivos = arquivosDaPagina(await resposta.clone().text());
+  if (!ehPaginaDoApp(resposta.headers.get('content-type'), arquivos)) {
+    throw new Error('a resposta não é a página do app');
   }
+  const cache = await caches.open(CACHE);
+  const copia: Copia = {
+    entradas: async () => (await cache.keys()).map((pedido) => pedido.url),
+    baixar: (enderecos) => cache.addAll(enderecos.map((alvo) => new Request(alvo, { cache: 'reload' }))),
+    gravarPagina: () => cache.put(endereco(PAGINA), resposta),
+    apagar: async (alvo) => {
+      await cache.delete(alvo, SEM_VARY);
+    },
+  };
+  await trocarCopia(copia, endereco(PAGINA), arquivos.map(endereco), ESCOPO.href);
+}
+
+async function instalar(): Promise<void> {
+  const resposta = await fetch(new Request(endereco(PAGINA), { cache: 'reload' }));
+  if (resposta.status !== 200) throw new Error(`index.html respondeu ${resposta.status}`);
+  await naFila(() => trocar(resposta));
+}
+
+async function ativar(): Promise<void> {
   const nomes = await caches.keys();
   await Promise.all(nomes.filter((nome) => nome !== CACHE).map((nome) => caches.delete(nome)));
   await self.clients.claim();
 }
 
-async function redePrimeiro(evento: EventoDePedido, pedido: Request, chave: string): Promise<Response> {
+async function navegar(evento: EventoDePedido, pedido: Request): Promise<Response> {
   try {
-    const resposta = await fetch(pedido);
-    if (resposta.ok) evento.waitUntil(guardar(chave, resposta.clone()));
+    // Revalida: o cache HTTP do navegador não pode devolver um index.html velho.
+    const resposta = await fetch(pedido, { cache: 'no-cache' });
+    if (resposta.status === 200) {
+      const paraTrocar = resposta.clone();
+      evento.waitUntil(naFila(() => trocar(paraTrocar)).catch(() => undefined));
+    }
     return resposta;
   } catch {
-    return (await caches.match(chave, SEM_VARY)) ?? Response.error();
+    return (await caches.match(endereco(PAGINA), SEM_VARY)) ?? Response.error();
+  }
+}
+
+async function redePrimeiro(evento: EventoDePedido, pedido: Request): Promise<Response> {
+  try {
+    const resposta = await fetch(pedido);
+    // O index.html só é gravado pela troca.
+    if (resposta.status === 200 && pedido.url !== endereco(PAGINA)) {
+      evento.waitUntil(guardar(pedido.url, resposta.clone()));
+    }
+    return resposta;
+  } catch {
+    return (await caches.match(pedido.url, SEM_VARY)) ?? Response.error();
   }
 }
 
@@ -80,7 +117,7 @@ async function copiaPrimeiro(evento: EventoDePedido, pedido: Request): Promise<R
   const guardado = await caches.match(pedido, SEM_VARY);
   if (guardado) return guardado;
   const resposta = await fetch(pedido);
-  if (resposta.ok) evento.waitUntil(guardar(pedido, resposta.clone()));
+  if (resposta.status === 200) evento.waitUntil(guardar(pedido, resposta.clone()));
   return resposta;
 }
 
@@ -90,7 +127,7 @@ self.addEventListener('install', (evento) => {
 });
 
 self.addEventListener('activate', (evento) => {
-  evento.waitUntil(limpar());
+  evento.waitUntil(ativar());
 });
 
 self.addEventListener('fetch', (evento) => {
@@ -98,10 +135,10 @@ self.addEventListener('fetch', (evento) => {
   const url = new URL(pedido.url);
   if (pedido.method !== 'GET' || url.origin !== ESCOPO.origin) return;
   if (pedido.mode === 'navigate') {
-    evento.respondWith(redePrimeiro(evento, pedido, endereco(PAGINA)));
+    evento.respondWith(navegar(evento, pedido));
   } else if (usaCopiaPrimeiro(url.pathname, ESCOPO.pathname)) {
     evento.respondWith(copiaPrimeiro(evento, pedido));
   } else {
-    evento.respondWith(redePrimeiro(evento, pedido, pedido.url));
+    evento.respondWith(redePrimeiro(evento, pedido));
   }
 });

@@ -20,3 +20,43 @@ export function entradasObsoletas(entradas: readonly string[], mantidas: readonl
 export function usaCopiaPrimeiro(caminho: string, base: string): boolean {
   return caminho.startsWith(`${base}assets/`);
 }
+
+/**
+ * Só a página do app pode virar o index.html guardado: precisa ser HTML e apontar pelo menos um
+ * arquivo de ./assets/. Um ícone, um JSON ou uma página de erro aberta numa aba não passam.
+ */
+export function ehPaginaDoApp(tipo: string | null, arquivos: readonly string[]): boolean {
+  return tipo !== null && tipo.startsWith('text/html') && arquivos.some((arquivo) => arquivo.startsWith('./assets/'));
+}
+
+/** A cópia guardada vista pela troca, para testar a ordem dos passos no PC, sem navegador. */
+export interface Copia {
+  /** Endereços guardados agora. */
+  entradas: () => Promise<string[]>;
+  /** Guarda todos os endereços ou rejeita sem guardar nenhum. */
+  baixar: (enderecos: readonly string[]) => Promise<void>;
+  /** Põe a página nova no lugar da guardada. */
+  gravarPagina: () => Promise<void>;
+  /** Tira um endereço da cópia. */
+  apagar: (endereco: string) => Promise<void>;
+}
+
+/**
+ * A única mudança na cópia da página. O index.html guardado só muda depois que tudo o que ele
+ * aponta está guardado, e só depois de gravá-lo sai o que ele não usa mais. Se qualquer passo
+ * falhar, a cópia anterior continua inteira. Obsoleto é só o arquivo com hash (em assets/) que
+ * a página nova não aponta: manifest, favicon, ícones e fonte nunca saem. Endereços absolutos;
+ * base é o endereço do escopo.
+ */
+export async function trocarCopia(
+  copia: Copia,
+  pagina: string,
+  arquivos: readonly string[],
+  base: string,
+): Promise<void> {
+  const guardadas = await copia.entradas();
+  await copia.baixar(arquivos.filter((arquivo) => arquivo !== pagina && !guardadas.includes(arquivo)));
+  await copia.gravarPagina();
+  const noAssets = (await copia.entradas()).filter((entrada) => entrada.startsWith(`${base}assets/`));
+  await Promise.all(entradasObsoletas(noAssets, arquivos).map((entrada) => copia.apagar(entrada)));
+}

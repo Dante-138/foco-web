@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { arquivosDaPagina, entradasObsoletas, usaCopiaPrimeiro } from '../../src/nucleo/cache-offline.ts';
+import {
+  arquivosDaPagina,
+  ehPaginaDoApp,
+  entradasObsoletas,
+  trocarCopia,
+  usaCopiaPrimeiro,
+  type Copia,
+} from '../../src/nucleo/cache-offline.ts';
 
 describe('arquivosDaPagina', () => {
   test('lê src e href que começam com ./, na ordem do HTML', () => {
@@ -72,5 +79,146 @@ describe('usaCopiaPrimeiro', () => {
     expect(usaCopiaPrimeiro('/foco/assets/x.js', '/')).toBe(false);
     expect(usaCopiaPrimeiro('/xassets/x.js', '/')).toBe(false);
     expect(usaCopiaPrimeiro('/assets/x.js', '/foco/')).toBe(false);
+  });
+});
+
+describe('ehPaginaDoApp', () => {
+  const comAssets = ['./favicon.svg', './assets/index-abc.js'];
+
+  test('HTML que aponta arquivo de assets/ é a página do app, com ou sem charset', () => {
+    expect(ehPaginaDoApp('text/html', comAssets)).toBe(true);
+    expect(ehPaginaDoApp('text/html; charset=utf-8', comAssets)).toBe(true);
+  });
+
+  test('tipo nulo ou que não é HTML não é a página', () => {
+    expect(ehPaginaDoApp(null, comAssets)).toBe(false);
+    expect(ehPaginaDoApp('application/json', comAssets)).toBe(false);
+    expect(ehPaginaDoApp('image/png', comAssets)).toBe(false);
+  });
+
+  test('HTML sem arquivo de assets/ não é a página', () => {
+    expect(ehPaginaDoApp('text/html', [])).toBe(false);
+    expect(ehPaginaDoApp('text/html', ['./favicon.svg', './manifest.webmanifest'])).toBe(false);
+    expect(ehPaginaDoApp('text/html', ['./outro/assets/x.js', './xassets/y.js'])).toBe(false);
+  });
+
+  test('basta um arquivo de assets/ no meio de arquivos de outros tipos', () => {
+    expect(ehPaginaDoApp('text/html', ['./a.svg', './assets/x.css', './b.png'])).toBe(true);
+  });
+});
+
+describe('trocarCopia', () => {
+  const BASE = 'http://site.test/';
+  const PAGINA = `${BASE}index.html`;
+  const NOVO_JS = `${BASE}assets/index-novo.js`;
+  const NOVO_CSS = `${BASE}assets/index-novo.css`;
+  const FAVICON = `${BASE}favicon.svg`;
+
+  /** Cópia de mentira: registra as chamadas em ordem e deixa o teste fazer um passo falhar. */
+  function copiaDeMentira(inicial: string[], falhas: { baixar?: boolean; gravarPagina?: boolean } = {}) {
+    const chamadas: string[] = [];
+    let guardadas = [...inicial];
+    const copia: Copia = {
+      entradas: () => {
+        chamadas.push('entradas');
+        return Promise.resolve([...guardadas]);
+      },
+      baixar: (enderecos) => {
+        chamadas.push(`baixar ${enderecos.join(',')}`);
+        if (falhas.baixar) return Promise.reject(new Error('rede caiu'));
+        guardadas = [...guardadas, ...enderecos];
+        return Promise.resolve();
+      },
+      gravarPagina: () => {
+        chamadas.push('gravarPagina');
+        if (falhas.gravarPagina) return Promise.reject(new Error('disco cheio'));
+        guardadas = [...guardadas.filter((entrada) => entrada !== PAGINA), PAGINA];
+        return Promise.resolve();
+      },
+      apagar: (endereco) => {
+        chamadas.push(`apagar ${endereco}`);
+        guardadas = guardadas.filter((entrada) => entrada !== endereco);
+        return Promise.resolve();
+      },
+    };
+    return { copia, chamadas, guardadas: () => guardadas };
+  }
+
+  test('nada falta: baixa lista vazia, grava a página e apaga só o obsoleto', async () => {
+    const velho = `${BASE}assets/index-velho.js`;
+    const { copia, chamadas } = copiaDeMentira([PAGINA, NOVO_JS, NOVO_CSS, velho]);
+    await trocarCopia(copia, PAGINA, [NOVO_JS, NOVO_CSS], BASE);
+    expect(chamadas).toEqual(['entradas', 'baixar ', 'gravarPagina', 'entradas', `apagar ${velho}`]);
+  });
+
+  test('falta parte: baixa exatamente o que falta, na ordem ler, baixar, gravar, ler, apagar', async () => {
+    const velho = `${BASE}assets/index-velho.css`;
+    const { copia, chamadas, guardadas } = copiaDeMentira([PAGINA, NOVO_JS, velho]);
+    await trocarCopia(copia, PAGINA, [NOVO_JS, NOVO_CSS, FAVICON], BASE);
+    expect(chamadas).toEqual([
+      'entradas',
+      `baixar ${NOVO_CSS},${FAVICON}`,
+      'gravarPagina',
+      'entradas',
+      `apagar ${velho}`,
+    ]);
+    expect(guardadas()).toEqual([NOVO_JS, NOVO_CSS, FAVICON, PAGINA]);
+  });
+
+  test('a página citada entre os arquivos não é baixada: quem a grava é a troca', async () => {
+    const { copia, chamadas } = copiaDeMentira([]);
+    await trocarCopia(copia, PAGINA, [PAGINA, NOVO_JS], BASE);
+    expect(chamadas[1]).toBe(`baixar ${NOVO_JS}`);
+  });
+
+  test('baixar rejeita: a troca rejeita e nada é gravado nem apagado', async () => {
+    const velho = `${BASE}assets/index-velho.js`;
+    const { copia, chamadas, guardadas } = copiaDeMentira([PAGINA, velho], { baixar: true });
+    await expect(trocarCopia(copia, PAGINA, [NOVO_JS], BASE)).rejects.toThrow('rede caiu');
+    expect(chamadas).toEqual(['entradas', `baixar ${NOVO_JS}`]);
+    expect(guardadas()).toEqual([PAGINA, velho]);
+  });
+
+  test('gravarPagina rejeita: a troca rejeita e nada é apagado', async () => {
+    const velho = `${BASE}assets/index-velho.js`;
+    const { copia, chamadas, guardadas } = copiaDeMentira([PAGINA, velho], { gravarPagina: true });
+    await expect(trocarCopia(copia, PAGINA, [NOVO_JS], BASE)).rejects.toThrow('disco cheio');
+    expect(chamadas).toEqual(['entradas', `baixar ${NOVO_JS}`, 'gravarPagina']);
+    expect(guardadas()).toContain(velho);
+  });
+
+  test('sem hash e fora de assets/ nunca sai: ícone do manifest, manifest, favicon, a página e os arquivos dela', async () => {
+    const entradas = [
+      PAGINA,
+      NOVO_JS,
+      `${BASE}manifest.webmanifest`,
+      `${BASE}icone-512.png`,
+      `${BASE}icone-mascara-512.png`,
+      FAVICON,
+      `${BASE}fonte.woff2`,
+      `${BASE}outro/assets/x.js`,
+    ];
+    const { copia, chamadas } = copiaDeMentira(entradas);
+    await trocarCopia(copia, PAGINA, [NOVO_JS], BASE);
+    expect(chamadas.filter((chamada) => chamada.startsWith('apagar'))).toEqual([]);
+  });
+
+  test('arquivo com hash de versão antiga sai, todos eles, e só o escopo da base conta', async () => {
+    const velhoJs = `${BASE}foco/assets/index-a.js`;
+    const velhoCss = `${BASE}foco/assets/index-a.css`;
+    const outroEscopo = `${BASE}assets/index-b.js`;
+    const base = `${BASE}foco/`;
+    const { copia, chamadas } = copiaDeMentira([velhoJs, velhoCss, outroEscopo, `${base}assets/index-novo.js`]);
+    await trocarCopia(copia, `${base}index.html`, [`${base}assets/index-novo.js`], base);
+    expect(chamadas.filter((chamada) => chamada.startsWith('apagar'))).toEqual([
+      `apagar ${velhoJs}`,
+      `apagar ${velhoCss}`,
+    ]);
+  });
+
+  test('as entradas da limpeza vêm da leitura depois de gravar a página', async () => {
+    const { copia, chamadas } = copiaDeMentira([]);
+    await trocarCopia(copia, PAGINA, [NOVO_JS], BASE);
+    expect(chamadas).toEqual(['entradas', `baixar ${NOVO_JS}`, 'gravarPagina', 'entradas']);
   });
 });

@@ -131,7 +131,7 @@ test('manifest e ícones vão à rede primeiro e caem na cópia sem internet', a
   }
 });
 
-test('ao ativar, o worker apaga da cópia o que a página atual não usa', async ({ page }) => {
+test('ao trocar a cópia, sai o arquivo com hash que a página não usa e o cache de outro nome', async ({ page }) => {
   await esperarWorkerAtivo(page);
   await page.evaluate(async () => {
     const cache = await caches.open('foco-web-v1');
@@ -155,6 +155,77 @@ test('ao ativar, o worker apaga da cópia o que a página atual não usa', async
   expect(entradas).not.toContain('index-versaoantiga.js');
   expect(entradas).toContain('index.html');
   expect(entradas.some((nome) => nome?.startsWith('index-') && nome.endsWith('.js'))).toBe(true);
+});
+
+test('versão nova troca a cópia inteira: a página, os arquivos dela e a saída dos velhos', async ({
+  page,
+  context,
+  request,
+}) => {
+  await esperarWorkerAtivo(page);
+  await page.reload();
+  const html = await (await request.get('./index.html')).text();
+  const arquivos = Array.from(html.matchAll(/(?:src|href)="(\.\/[^"]*)"/g), (achado) => achado[1] ?? '');
+  // Versão velha de mentira: página que aponta um arquivo antigo, guardado com Vary.
+  await page.evaluate(async () => {
+    const cache = await caches.open('foco-web-v1');
+    const cabecalhos = { 'content-type': 'text/html', vary: 'Origin' };
+    await cache.put(
+      './index.html',
+      new Response('<script type="module" src="./assets/velho-000.js"></script>', { headers: cabecalhos }),
+    );
+    await cache.put('./assets/velho-000.js', new Response('velho', { headers: { vary: 'Origin' } }));
+  });
+  await page.reload();
+  const estado = () =>
+    page.evaluate(
+      async ({ servidor, esperados }) => {
+        const cache = await caches.open('foco-web-v1');
+        const pagina = await cache.match('./index.html');
+        const guardados = await Promise.all(esperados.map(async (arquivo) => Boolean(await cache.match(arquivo))));
+        const entradas = (await cache.keys()).map((pedido) => new URL(pedido.url).pathname);
+        return {
+          paginaDoServidor: (await pagina?.text()) === servidor,
+          todosGuardados: guardados.every(Boolean),
+          velhoSaiu: !entradas.includes('/assets/velho-000.js'),
+        };
+      },
+      { servidor: html, esperados: arquivos },
+    );
+  await expect.poll(estado).toEqual({ paginaDoServidor: true, todosGuardados: true, velhoSaiu: true });
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.locator('.lateral-data')).toHaveText('sexta-feira, 11 de dezembro');
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test('abrir um arquivo que não é a página não estraga a cópia', async ({ page, context }) => {
+  await esperarWorkerAtivo(page);
+  await page.goto('./icone-192.png');
+  await context.setOffline(true);
+  try {
+    await page.goto('./');
+    await expect(page.locator('.lateral-data')).toHaveText('sexta-feira, 11 de dezembro');
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test('a navegação revalida a página na rede em vez de aceitar a cópia do cache HTTP', async ({ page, context }) => {
+  await esperarWorkerAtivo(page);
+  const pedidos: string[] = [];
+  context.on('request', async (pedido) => {
+    if (pedido.serviceWorker() && new URL(pedido.url()).pathname === '/index.html') {
+      pedidos.push((await pedido.allHeaders())['cache-control'] ?? 'sem cache-control');
+    }
+  });
+  // Navegação normal, não recarga: a recarga já manda cache-control por conta do navegador.
+  await page.goto('./index.html');
+  await expect.poll(() => pedidos.length).toBeGreaterThan(0);
+  expect(new Set(pedidos)).toEqual(new Set(['max-age=0']));
 });
 
 test('Ctrl+K cria uma tarefa para hoje sem sair do teclado', async ({ page }) => {
