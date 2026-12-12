@@ -229,13 +229,20 @@ a {
     width: var(--lateral);
     height: auto;
     transform: translateX(-100%);
-    transition: transform 0.22s ease;
+    /* Fechada, sai do foco e do leitor de tela (os links repetem os da barra de abas); a
+       visibilidade só muda depois de a lateral sair de cena. */
+    visibility: hidden;
+    transition:
+      transform 0.22s ease,
+      visibility 0s 0.22s;
     background: var(--sup-1);
     border-right: 0;
   }
 
   .lateral.aberta {
     transform: none;
+    visibility: visible;
+    transition: transform 0.22s ease;
     box-shadow: var(--sombra);
   }
 
