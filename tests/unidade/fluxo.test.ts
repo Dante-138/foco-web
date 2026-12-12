@@ -7,9 +7,11 @@ import {
   capturar,
   criarTarefaComum,
   dividirTexto,
+  desfazerHabito,
   habitoParaRotina,
   listaDeTarefas,
   tarefaParaHabito,
+  tirarDaRotina,
   virarTarefa,
 } from '../../src/nucleo/fluxo.ts';
 import { ESQUEMA_APP, carimbar, mesclar, pedacos, remontar, type Copia } from '../../src/nucleo/sincronia.ts';
@@ -18,7 +20,6 @@ import { excluirLista, renomearLista } from '../../src/nucleo/tarefas.ts';
 const gerarId = (): string => 'novo';
 const app = (dados: Record<string, unknown>): EstadoApp =>
   sanearApp({ listas: [{ id: 'l1', nome: 'Casa' }], ...dados }, gerarId).estado;
-const opcoes = { agora: 1000, hoje: '2026-12-11', proximoId: 'prox', gerarId } as const;
 
 // Frase de palavras de 5 letras ("abcde") separadas por um espaço, sem espaço no fim.
 // O caractere 201 cai dentro da 34a palavra: o corte do título fica nas 33 primeiras.
@@ -330,80 +331,237 @@ describe('virarTarefa', () => {
 
 describe('tarefaParaHabito', () => {
   const habito = { id: 'h0', nome: 'Existente' };
+  const ids = { tarefaId: 't1', habitoId: 'h1' };
 
-  it('cria o hábito diário e conclui a tarefa aberta', () => {
-    const r = tarefaParaHabito(
-      app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler 10 páginas' }] }),
-      { tarefaId: 't1', habitoId: 'h1' },
-      opcoes,
-    );
-    expect(r.habitos[0]).toMatchObject({
-      id: 'h1',
-      nome: 'Ler 10 páginas',
-      tipo: 'simnao',
-      diasDaSemana: [0, 1, 2, 3, 4, 5, 6],
+  it('cria o hábito diário de sim ou não e conclui a tarefa aberta', () => {
+    const base = app({
+      tarefas: [
+        { id: 't0', listaId: 'l1', titulo: 'Outra' },
+        { id: 't1', listaId: 'l1', titulo: 'Ler 10 páginas' },
+      ],
     });
-    expect(r.tarefas.find((t) => t.id === 't1')?.feita).toBe(true);
+    const r = tarefaParaHabito(base, ids, 1000);
+    expect(r.habitos).toEqual([
+      {
+        id: 'h1',
+        nome: 'Ler 10 páginas',
+        cor: 'azul',
+        tipo: 'simnao',
+        unidade: null,
+        meta: null,
+        arquivado: false,
+        diasDaSemana: [0, 1, 2, 3, 4, 5, 6],
+        lembrete: null,
+      },
+    ]);
+    expect(r.tarefas[0]).toBe(base.tarefas[0]);
+    expect(r.tarefas[1]).toEqual({ ...base.tarefas[1], feita: true, feitaEm: 1000, repeticao: null });
   });
 
-  it('tarefa já feita só ganha o hábito; tarefa inexistente não muda nada', () => {
-    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler', feita: true, feitaEm: 5 }] });
-    const r = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h1' }, opcoes);
+  it('tarefa repetida acaba a repetição e não ganha a próxima ocorrência', () => {
+    const base = app({
+      tarefas: [
+        { id: 't1', listaId: 'l1', titulo: 'Beber água', prazo: '2026-12-11', repeticao: { cada: 1, unidade: 'dia' } },
+      ],
+    });
+    const r = tarefaParaHabito(base, ids, 1000);
+    expect(r.tarefas).toHaveLength(1);
+    expect(r.tarefas[0]).toMatchObject({ id: 't1', feita: true, feitaEm: 1000, repeticao: null, prazo: '2026-12-11' });
     expect(r.habitos).toHaveLength(1);
+  });
+
+  it('tarefa já feita só ganha o hábito e continua como estava', () => {
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler', feita: true, feitaEm: 5 }] });
+    const r = tarefaParaHabito(base, ids, 1000);
+    expect(r.habitos.map((x) => x.id)).toEqual(['h1']);
+    expect(r.tarefas[0]).toBe(base.tarefas[0]);
     expect(r.tarefas[0]?.feitaEm).toBe(5);
-    expect(tarefaParaHabito(base, { tarefaId: 'x', habitoId: 'h1' }, opcoes)).toBe(base);
+  });
+
+  it('tarefa que não existe: nada muda', () => {
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler' }] });
+    expect(tarefaParaHabito(base, { tarefaId: 'x', habitoId: 'h1' }, 1000)).toBe(base);
   });
 
   it('id de hábito repetido: o hábito não é criado e a tarefa continua aberta', () => {
     const base = app({ habitos: [habito], tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler' }] });
-    const r = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h0' }, opcoes);
+    const r = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h0' }, 1000);
     expect(r).toBe(base);
     expect(r.tarefas[0]?.feita).toBe(false);
+  });
+
+  it('título sem nome para dar ao hábito: nada muda', () => {
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler' }] });
+    const semNome = { ...base, tarefas: base.tarefas.map((t) => ({ ...t, titulo: '  ' })) };
+    expect(tarefaParaHabito(semNome, ids, 1000)).toBe(semNome);
+  });
+
+  it('o nome do hábito cabe no limite, cortado em fim de palavra, e o título da tarefa fica inteiro', () => {
+    const titulo = 'abcde '.repeat(33).trimEnd();
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo }] });
+    const r = tarefaParaHabito(base, ids, 1000);
+    expect(r.habitos[0]?.nome).toBe('abcde '.repeat(10).trimEnd());
+    expect(r.tarefas[0]?.titulo).toBe(titulo);
+  });
+
+  it('nome com exatamente o limite fica inteiro, sem espaço de sobra nas pontas', () => {
+    const sessenta = `${'a'.repeat(59)}b`;
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: sessenta }] });
+    expect(tarefaParaHabito(base, ids, 1000).habitos[0]?.nome).toBe(sessenta);
+    const comEspacos = { ...base, tarefas: base.tarefas.map((t) => ({ ...t, titulo: `  ${sessenta}  ` })) };
+    expect(tarefaParaHabito(comEspacos, ids, 1000).habitos[0]?.nome).toBe(sessenta);
+  });
+});
+
+describe('desfazerHabito', () => {
+  const tarefas = [
+    { id: 't0', listaId: 'l1', titulo: 'Outra' },
+    { id: 't1', listaId: 'l1', titulo: 'Beber água', prazo: '2026-12-11', repeticao: { cada: 1, unidade: 'dia' } },
+  ];
+  const base = app({ tarefas });
+
+  it('devolve o estado de antes: sem hábito e com a tarefa aberta, com a repetição', () => {
+    const feito = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h1' }, 1000);
+    const antes = base.tarefas[1];
+    if (!antes) throw new Error('tarefa de apoio ausente');
+    expect(feito).not.toEqual(base);
+    expect(desfazerHabito(feito, { habitoId: 'h1', antes })).toEqual(base);
+  });
+
+  it('tira o hábito com os registros, as notas e as ligações, e deixa o resto', () => {
+    const feito = tarefaParaHabito(
+      app({
+        tarefas,
+        habitos: [{ id: 'h2', nome: 'Outro' }],
+        registros: { h2: { '2026-12-10': 'feito' } },
+        notasHabito: { h2: { '2026-12-10': 'nota do outro' } },
+        rotinas: [
+          {
+            id: 'r1',
+            nome: 'Manhã',
+            itens: [
+              { id: 'i2', tipo: 'item', texto: 'Outro', habitoId: 'h2' },
+              { id: 'i0', tipo: 'item', texto: 'Solto' },
+            ],
+          },
+        ],
+      }),
+      { tarefaId: 't1', habitoId: 'h1' },
+      1000,
+    );
+    const ganho = {
+      ...feito,
+      registros: { ...feito.registros, h1: { '2026-12-11': 'feito' as const } },
+      notasHabito: { ...feito.notasHabito, h1: { '2026-12-11': 'minha nota' } },
+      rotinas: feito.rotinas.map((r) => ({
+        ...r,
+        itens: [...r.itens, { id: 'i1', tipo: 'item' as const, texto: 'Beber água', hora: null, habitoId: 'h1' }],
+      })),
+    };
+    const antes = base.tarefas[1];
+    if (!antes) throw new Error('tarefa de apoio ausente');
+    const r = desfazerHabito(ganho, { habitoId: 'h1', antes });
+    expect(r.habitos.map((x) => x.id)).toEqual(['h2']);
+    expect(r.registros).toEqual({ h2: { '2026-12-10': 'feito' } });
+    expect(r.notasHabito).toEqual({ h2: { '2026-12-10': 'nota do outro' } });
+    expect(r.rotinas[0]?.itens.map((i) => [i.id, i.habitoId])).toEqual([
+      ['i2', 'h2'],
+      ['i0', null],
+      ['i1', null],
+    ]);
+    expect(r.tarefas).toEqual(base.tarefas);
+  });
+
+  it('hábito que já saiu: a tarefa volta mesmo assim', () => {
+    const feito = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h1' }, 1000);
+    const antes = base.tarefas[1];
+    if (!antes) throw new Error('tarefa de apoio ausente');
+    const semHabito = { ...feito, habitos: [] };
+    const r = desfazerHabito(semHabito, { habitoId: 'h1', antes });
+    expect(r.tarefas).toEqual(base.tarefas);
   });
 });
 
 describe('habitoParaRotina', () => {
-  const habitos = [{ id: 'h1', nome: 'Beber água' }];
+  const habitos = [
+    { id: 'h1', nome: 'Beber água' },
+    { id: 'h2', nome: 'Outro' },
+  ];
+  const ids = { habitoId: 'h1', rotinaId: 'r2', itemId: 'i1' };
+  const rotinas = [
+    { id: 'r1', nome: 'Fim de semana', diasDaSemana: [6] },
+    { id: 'r2', nome: 'Semana', diasDaSemana: [5], itens: [{ id: 'i0', tipo: 'item', texto: 'Antes' }] },
+  ];
 
-  it('põe na rotina do dia, ligado ao hábito', () => {
-    // 2026-12-11 é sexta-feira (5).
-    const base = app({
-      habitos,
-      rotinas: [
-        { id: 'r1', nome: 'Fim de semana', diasDaSemana: [6] },
-        { id: 'r2', nome: 'Semana', diasDaSemana: [5] },
-      ],
+  it('põe no fim da rotina escolhida, com o nome do hábito e ligado a ele', () => {
+    // A rotina de sexta é a r2, mas a escolha é da tela: a r1 também recebe o item.
+    const base = app({ habitos, rotinas });
+    const r = habitoParaRotina(base, { ...ids, rotinaId: 'r1' });
+    expect(r.rotinas[0]?.itens).toEqual([{ id: 'i1', tipo: 'item', texto: 'Beber água', hora: null, habitoId: 'h1' }]);
+    expect(r.rotinas[1]).toBe(base.rotinas[1]);
+    const noFim = habitoParaRotina(base, ids);
+    expect(noFim.rotinas[1]?.itens.map((i) => i.id)).toEqual(['i0', 'i1']);
+    expect(noFim.rotinas[1]?.itens[1]).toEqual({
+      id: 'i1',
+      tipo: 'item',
+      texto: 'Beber água',
+      hora: null,
+      habitoId: 'h1',
     });
-    const r = habitoParaRotina(base, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11');
-    expect(r.rotinas[0]?.itens).toEqual([]);
-    expect(r.rotinas[1]?.itens).toEqual([{ id: 'i1', tipo: 'item', texto: 'Beber água', hora: null, habitoId: 'h1' }]);
+    expect(noFim.rotinas[0]).toBe(base.rotinas[0]);
+    expect(noFim.habitos).toBe(base.habitos);
   });
 
-  it('sem rotina do dia usa a primeira; sem rotina ou sem hábito não muda nada', () => {
-    const base = app({ habitos, rotinas: [{ id: 'r1', nome: 'Manhã', diasDaSemana: [] }] });
-    expect(habitoParaRotina(base, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11').rotinas[0]?.itens[0]?.habitoId).toBe(
-      'h1',
-    );
+  it('o hábito continua existindo e outros itens não ganham ligação', () => {
+    const base = app({ habitos, rotinas });
+    const r = habitoParaRotina(base, ids);
+    expect(r.habitos.map((x) => x.id)).toEqual(['h1', 'h2']);
+    expect(r.rotinas[1]?.itens[0]?.habitoId).toBeNull();
+  });
+
+  it('hábito que não existe: nada muda', () => {
+    const base = app({ habitos, rotinas });
+    expect(habitoParaRotina(base, { ...ids, habitoId: 'x' })).toBe(base);
+  });
+
+  it('rotina que não existe, ou nenhuma rotina: nada muda', () => {
+    const base = app({ habitos, rotinas });
+    expect(habitoParaRotina(base, { ...ids, rotinaId: 'x' })).toBe(base);
     const semRotina = app({ habitos });
-    expect(habitoParaRotina(semRotina, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11')).toBe(semRotina);
-    expect(habitoParaRotina(base, { habitoId: 'x', itemId: 'i1' }, '2026-12-11')).toBe(base);
+    expect(habitoParaRotina(semRotina, ids)).toBe(semRotina);
   });
 
   it('id de item repetido: nada é criado e o item que já existe não ganha a ligação', () => {
-    const base = app({
-      habitos,
-      rotinas: [
-        {
-          id: 'r1',
-          nome: 'Manhã',
-          diasDaSemana: [5],
-          itens: [{ id: 'i1', tipo: 'item', texto: 'Outro item' }],
-        },
-      ],
-    });
-    const r = habitoParaRotina(base, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11');
+    const base = app({ habitos, rotinas });
+    const r = habitoParaRotina(base, { ...ids, itemId: 'i0' });
     expect(r).toBe(base);
-    expect(r.rotinas[0]?.itens[0]?.habitoId).toBeNull();
+    expect(r.rotinas[1]?.itens[0]?.habitoId).toBeNull();
+  });
+
+  it('rotina cheia (500 linhas): nada muda; com 499 ainda cabe', () => {
+    const linhas = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `x${String(i)}`, tipo: 'item', texto: `Item ${String(i)}` }));
+    const cheia = app({ habitos, rotinas: [{ id: 'r2', nome: 'Semana', itens: linhas(500) }] });
+    expect(habitoParaRotina(cheia, ids)).toBe(cheia);
+    const quaseCheia = app({ habitos, rotinas: [{ id: 'r2', nome: 'Semana', itens: linhas(499) }] });
+    expect(habitoParaRotina(quaseCheia, ids).rotinas[0]?.itens).toHaveLength(500);
+  });
+});
+
+describe('tirarDaRotina', () => {
+  it('tira o item criado e devolve o estado de antes', () => {
+    const base = app({
+      habitos: [{ id: 'h1', nome: 'Beber água' }],
+      rotinas: [{ id: 'r1', nome: 'Manhã', itens: [{ id: 'i0', tipo: 'item', texto: 'Antes' }] }],
+    });
+    const feito = habitoParaRotina(base, { habitoId: 'h1', rotinaId: 'r1', itemId: 'i1' });
+    expect(feito).not.toEqual(base);
+    expect(tirarDaRotina(feito, { rotinaId: 'r1', itemId: 'i1' })).toEqual(base);
+  });
+
+  it('item que não existe: nada muda', () => {
+    const base = app({ rotinas: [{ id: 'r1', nome: 'Manhã' }] });
+    expect(tirarDaRotina(base, { rotinaId: 'r1', itemId: 'x' })).toBe(base);
   });
 });
 
