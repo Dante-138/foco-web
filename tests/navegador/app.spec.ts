@@ -560,3 +560,56 @@ test('Arquivar e Resolvido fecham a linha e o Desfazer devolve', async ({ page }
   await caixa(page, 'Problemas').getByRole('button', { name: 'Resolvido' }).click();
   await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema em aberto');
 });
+
+async function abrirListaIdeias(page: Page): Promise<void> {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  await campo.fill('Ideia que fica na caixa');
+  await campo.press('Enter');
+  await expect(caixa(page, 'Ideias').getByText('Ideia que fica na caixa')).toBeVisible();
+  await page.goto('./#tarefas');
+  await page
+    .locator('.lista-item')
+    .filter({ has: page.locator('.lista-nome', { hasText: /^Ideias$/ }) })
+    .click();
+  await expect(page.locator('.lista-item.ativa .lista-nome')).toHaveText('Ideias');
+  await page.goto('./#hoje');
+}
+
+test('com a lista Ideias aberta, a tarefa para hoje da tela Hoje nasce na lista comum', async ({ page }) => {
+  await abrirListaIdeias(page);
+  await page.getByRole('textbox', { name: 'Nova tarefa para hoje' }).fill('Tarefa de hoje avulsa');
+  await page.getByRole('textbox', { name: 'Nova tarefa para hoje' }).press('Enter');
+  await expect(caixa(page, 'Tarefas de hoje').getByText('Tarefa de hoje avulsa')).toBeVisible();
+  await expect(caixa(page, 'Ideias').getByText('Tarefa de hoje avulsa')).toHaveCount(0);
+  await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(1);
+});
+
+test('com a lista Ideias aberta, a tarefa para hoje criada pelo Ctrl+K nasce na lista comum', async ({ page }) => {
+  await abrirListaIdeias(page);
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Buscar ou criar' }).fill('h Tarefa de hoje da paleta');
+  await page.keyboard.press('Enter');
+  await expect(caixa(page, 'Tarefas de hoje').getByText('Tarefa de hoje da paleta')).toBeVisible();
+  await expect(caixa(page, 'Ideias').getByText('Tarefa de hoje da paleta')).toHaveCount(0);
+  await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(1);
+});
+
+test('o Desfazer do Virar tarefa devolve a ideia para a caixa Ideias', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  await campo.fill('Ideia que vira tarefa e volta');
+  await campo.press('Enter');
+  await caixa(page, 'Ideias').getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(caixa(page, 'Ideias').getByText('Ideia que vira tarefa e volta')).toBeVisible();
+});
+
+test('o Desfazer do Resolvido devolve o problema para a caixa Problemas', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  await campo.fill('Problema que volta');
+  await page.getByRole('button', { name: 'Problema', exact: true }).click();
+  await caixa(page, 'Problemas').getByRole('button', { name: 'Resolvido' }).click();
+  await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema em aberto');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(caixa(page, 'Problemas').getByText('Problema que volta')).toBeVisible();
+});

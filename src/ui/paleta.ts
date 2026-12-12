@@ -2,7 +2,7 @@
 // tarefa ou nota com o texto digitado (regras em nucleo/comandos.ts).
 
 import { resultados, type Destino, type Resultado } from '../nucleo/comandos.ts';
-import { criarTarefa } from '../nucleo/tarefas.ts';
+import { criarTarefaComum } from '../nucleo/fluxo.ts';
 import { criarNota } from '../nucleo/notas.ts';
 import { loja } from '../dados/loja.ts';
 import type { Contexto } from '../telas/tipos.ts';
@@ -30,7 +30,12 @@ function executar(r: Resultado, ctx: Contexto): void {
     return;
   }
   const prazo = r.tipo === 'tarefa-hoje' ? ctx.hoje() : null;
-  loja.mudarApp((e) => criarTarefa(e, { id: ctx.gerarId(), titulo: r.texto, prazo }, ctx.agora()));
+  const antes = loja.app();
+  loja.mudarApp((e) => criarTarefaComum(e, { id: ctx.gerarId(), titulo: r.texto, prazo }, ctx.agora()));
+  if (loja.app() === antes) {
+    aviso('Falta uma lista de tarefas');
+    return;
+  }
   aviso(prazo ? 'Tarefa criada para hoje.' : 'Tarefa criada.');
 }
 

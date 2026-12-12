@@ -7,6 +7,7 @@ import {
   LISTA_PROBLEMAS,
   abertasDaLista,
   capturar,
+  listaDeTarefas,
   virarTarefa,
   type ListaReservada,
 } from '../nucleo/fluxo.ts';
@@ -54,7 +55,7 @@ export function barraDeCaptura(ctx: Contexto): HTMLElement {
     const dados = { id: ctx.gerarId(), texto: campo.value, agora: ctx.agora() };
     loja.mudarApp((e) => capturar(e, destino === 'tarefa' ? dados : { ...dados, lista: destino }));
     if (loja.app() === antes) {
-      aviso('Nada anotado: falta uma lista de tarefas');
+      aviso(destino === 'tarefa' && !listaDeTarefas(antes) ? 'Falta uma lista de tarefas' : 'Nada anotado');
       return;
     }
     campo.value = '';

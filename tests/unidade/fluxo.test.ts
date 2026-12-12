@@ -5,6 +5,7 @@ import {
   LISTA_PROBLEMAS,
   abertasDaLista,
   capturar,
+  criarTarefaComum,
   dividirTexto,
   habitoParaRotina,
   listaDeTarefas,
@@ -50,6 +51,50 @@ describe('listaDeTarefas', () => {
   });
 });
 
+describe('criarTarefaComum', () => {
+  const listas = [
+    { id: LISTA_IDEIAS, nome: 'Ideias' },
+    { id: 'l1', nome: 'Casa' },
+    { id: 'l2', nome: 'Trabalho' },
+    { id: LISTA_PROBLEMAS, nome: 'Problemas' },
+  ];
+
+  it('com uma lista comum aberta, a tarefa nasce nela', () => {
+    const r = criarTarefaComum(app({ listas, listaAtiva: 'l2' }), { id: 't1', titulo: 'Pagar a conta' }, 50);
+    expect(r.tarefas).toHaveLength(1);
+    expect(r.tarefas[0]).toMatchObject({ id: 't1', listaId: 'l2', titulo: 'Pagar a conta', criadaEm: 50 });
+  });
+
+  it('com uma lista reservada aberta, a tarefa vai para a primeira comum', () => {
+    for (const aberta of [LISTA_IDEIAS, LISTA_PROBLEMAS]) {
+      const r = criarTarefaComum(app({ listas, listaAtiva: aberta }), { id: 't1', titulo: 'Pagar a conta' }, 50);
+      expect(r.tarefas[0]?.listaId).toBe('l1');
+    }
+  });
+
+  it('com a visão de estrela aberta, a tarefa vai para a primeira comum', () => {
+    const r = criarTarefaComum(app({ listas, listaAtiva: 'estrela' }), { id: 't1', titulo: 'Pagar a conta' }, 50);
+    expect(r.tarefas[0]?.listaId).toBe('l1');
+  });
+
+  it('sem lista comum nada é criado e o estado volta igual', () => {
+    const base = app({ listas: listas.filter((l) => l.id === LISTA_IDEIAS || l.id === LISTA_PROBLEMAS) });
+    expect(criarTarefaComum(base, { id: 't1', titulo: 'Pagar a conta' }, 50)).toBe(base);
+  });
+
+  it('id repetido e título vazio não criam nada e o estado volta igual', () => {
+    const base = app({ listas, tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Já existe', criadaEm: 1 }] });
+    expect(criarTarefaComum(base, { id: 't1', titulo: 'Pagar a conta' }, 50)).toBe(base);
+    expect(criarTarefaComum(base, { id: 't2', titulo: '   ' }, 50)).toBe(base);
+  });
+
+  it('prazo, estrela e notas chegam na tarefa criada', () => {
+    const nova = { id: 't1', titulo: 'Pagar a conta', prazo: '2026-12-11', estrela: true, notas: 'boleto' } as const;
+    const r = criarTarefaComum(app({ listas, listaAtiva: LISTA_IDEIAS }), nova, 50);
+    expect(r.tarefas[0]).toMatchObject({ prazo: '2026-12-11', estrela: true, notas: 'boleto', listaId: 'l1' });
+  });
+});
+
 describe('dividirTexto', () => {
   it('texto de uma linha curta é o título e não tem notas', () => {
     expect(dividirTexto('  Ligar para o banco  ')).toEqual({ titulo: 'Ligar para o banco', notas: '' });
@@ -90,6 +135,22 @@ describe('dividirTexto', () => {
   it('palavra única maior que o limite é cortada no limite', () => {
     const texto = 'z'.repeat(350);
     expect(dividirTexto(texto)).toEqual({ titulo: 'z'.repeat(200), notas: texto });
+  });
+
+  it('o corte no meio de um emoji não deixa meio emoji no título; o texto inteiro vai para as notas', () => {
+    // O emoji ocupa dois códigos: o substituto alto fica no índice 199 e o baixo no 200.
+    const texto = `${'a'.repeat(199)}\u{1F600}${'b'.repeat(50)}`;
+    const { titulo, notas } = dividirTexto(texto);
+    expect(titulo).toBe('a'.repeat(199));
+    expect(titulo).toHaveLength(199);
+    expect(notas).toBe(texto);
+  });
+
+  it('o emoji inteiro antes do limite fica no título, em qualquer lugar da palavra', () => {
+    const fim = `${'a'.repeat(198)}\u{1F600}${'b'.repeat(50)}`;
+    expect(dividirTexto(fim).titulo).toBe(`${'a'.repeat(198)}\u{1F600}`);
+    const meio = `${'a'.repeat(10)}\u{1F600}${'b'.repeat(300)}`;
+    expect(dividirTexto(meio).titulo).toBe(`${'a'.repeat(10)}\u{1F600}${'b'.repeat(188)}`);
   });
 
   it('uma palavra curta no começo e uma enorme depois: corta depois da curta', () => {

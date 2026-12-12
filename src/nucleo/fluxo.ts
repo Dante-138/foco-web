@@ -11,6 +11,7 @@ import {
   criarLista,
   criarTarefa,
   moverTarefa,
+  type NovaTarefa,
   type OpcoesConclusao,
 } from './tarefas.ts';
 import { camposPadrao, criarHabito } from './habitos.ts';
@@ -38,11 +39,12 @@ export function listaDeTarefas(app: EstadoApp): Lista | undefined {
 
 // Corta a linha no limite sem partir palavra. Palavra maior que o limite é cortada no limite:
 // sem espaço, o índice é -1 e slice(0, -1) tira só o caractere a mais do trecho (limite + 1).
+// Se esse corte deixou a primeira metade de um emoji (substituto alto) no fim, tira também ela.
 function cortarEmFimDePalavra(linha: string, limite: number): string {
   if (linha.length <= limite) return linha;
   const trecho = linha.slice(0, limite + 1);
-  const espaco = trecho.search(/\s\S*$/);
-  return trecho.slice(0, espaco).trimEnd();
+  const corte = trecho.slice(0, trecho.search(/\s\S*$/)).trimEnd();
+  return /[\uD800-\uDBFF]$/.test(corte) ? corte.slice(0, -1) : corte;
 }
 
 // Título: a primeira linha, até o limite de título. Se algo ficou de fora dele (outras linhas
@@ -55,6 +57,14 @@ export function dividirTexto(bruto: string): { titulo: string; notas: string } {
   return { titulo, notas: titulo === texto ? '' : texto };
 }
 
+// Tarefa comum criada fora da tela Tarefas (tela Hoje, paleta, captura): nasce na lista das
+// tarefas comuns, nunca numa reservada, mesmo que uma delas esteja aberta. Sem lista comum, título
+// vazio ou id repetido: nada é criado e o estado volta igual (a tela mantém o texto).
+export function criarTarefaComum(app: EstadoApp, nova: Omit<NovaTarefa, 'listaId'>, agora: number): EstadoApp {
+  const lista = listaDeTarefas(app);
+  return lista ? criarTarefa(app, { ...nova, listaId: lista.id }, agora) : app;
+}
+
 // Anota um texto como tarefa: numa lista reservada (criada aqui se faltar) ou, sem "lista", na
 // lista das tarefas comuns. Texto vazio (criarTarefa recusa o título vazio), texto maior que as
 // notas, id repetido ou falta de lista comum: nada é criado e o estado volta igual (a tela
@@ -65,10 +75,9 @@ export function capturar(
 ): EstadoApp {
   const { titulo, notas } = dividirTexto(dados.texto);
   if (notas.length > LIMITE_NOTAS) return app;
-  const base = dados.lista ? criarLista(app, { id: dados.lista, nome: NOME_AO_CRIAR[dados.lista] }) : app;
-  const listaId = dados.lista ?? listaDeTarefas(app)?.id;
-  if (listaId === undefined) return app;
-  const novo = criarTarefa(base, { id: dados.id, titulo, notas, listaId }, dados.agora);
+  if (dados.lista === undefined) return criarTarefaComum(app, { id: dados.id, titulo, notas }, dados.agora);
+  const base = criarLista(app, { id: dados.lista, nome: NOME_AO_CRIAR[dados.lista] });
+  const novo = criarTarefa(base, { id: dados.id, titulo, notas, listaId: dados.lista }, dados.agora);
   return novo === base ? app : novo;
 }
 
