@@ -23,7 +23,6 @@ import {
   excluirLista,
   excluirSubtarefa,
   excluirTarefa,
-  moverTarefa,
   ordenarTarefas,
   pendentes,
   reabrirTarefa,
@@ -37,7 +36,7 @@ import {
   type MudancaTarefa,
   type Ordem,
 } from '../nucleo/tarefas.ts';
-import { LISTA_IDEIAS, LISTA_PROBLEMAS, desfazerHabito, tarefaParaHabito, virarTarefa } from '../nucleo/fluxo.ts';
+import { LISTA_IDEIAS, LISTA_PROBLEMAS } from '../nucleo/fluxo.ts';
 import { loja } from '../dados/loja.ts';
 import {
   abrirFolha,
@@ -55,6 +54,7 @@ import {
   vazio,
 } from '../ui/componentes.ts';
 import { h, icone, trocar } from '../ui/dom.ts';
+import { virarHabitoDaTarefa, virarTarefaDaIdeia } from './fluxo-acoes.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 import './tarefas.css';
 
@@ -94,33 +94,6 @@ function excluir(id: string): void {
 function alternarConclusao(t: Tarefa, ctx: Contexto): void {
   if (t.feita) loja.mudarApp((e) => reabrirTarefa(e, t.id));
   else concluir(t.id, ctx);
-}
-
-// Os passos do fluxo ideia > tarefa > hábito. Quem chama fecha a folha antes: o aviso fica no
-// corpo da página, atrás de qualquer folha aberta.
-
-function aoVirarTarefa(id: string): void {
-  const antes = tarefaPorId(loja.app(), id);
-  if (!antes) return;
-  const app = loja.app();
-  loja.mudarApp((e) => virarTarefa(e, id));
-  if (loja.app() === app) {
-    aviso('Falta uma lista de tarefas');
-    return;
-  }
-  aviso('Virou tarefa', () => {
-    loja.mudarApp((e) => moverTarefa(e, id, antes.listaId));
-  });
-}
-
-function aoVirarHabito(id: string, ctx: Contexto): void {
-  const antes = tarefaPorId(loja.app(), id);
-  if (!antes) return;
-  const habitoId = ctx.gerarId();
-  loja.mudarApp((e) => tarefaParaHabito(e, { tarefaId: id, habitoId }, ctx.agora()));
-  aviso('Virou hábito', () => {
-    loja.mudarApp((e) => desfazerHabito(e, { habitoId, antes }));
-  });
 }
 
 // ---------------------------------------------------------------- linha da tarefa
@@ -558,7 +531,7 @@ function botoesDoFluxo(
     'Virar tarefa',
     () => {
       fechar();
-      aoVirarTarefa(id);
+      virarTarefaDaIdeia(id);
     },
     { variante: 'fantasma' },
   );
@@ -566,12 +539,12 @@ function botoesDoFluxo(
     'Virar hábito',
     () => {
       fechar();
-      aoVirarHabito(id, ctx);
+      virarHabitoDaTarefa(id, ctx);
     },
     { variante: 'fantasma' },
   );
   return {
-    linha: h('div', { class: 'linha-acoes tarefas-fluxo' }, virarDaIdeia, virarHabito),
+    linha: h('div', { class: 'linha-acoes linha-fluxo' }, virarDaIdeia, virarHabito),
     atualizar: (t) => {
       virarDaIdeia.hidden = t.listaId !== LISTA_IDEIAS && t.listaId !== LISTA_PROBLEMAS;
     },

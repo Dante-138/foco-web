@@ -5,7 +5,7 @@
 import './habitos.css';
 import { loja } from '../dados/loja.ts';
 import { CORES_APP } from '../nucleo/app-foco.ts';
-import type { EstadoApp, Habito, Rotina } from '../nucleo/app-foco.ts';
+import type { EstadoApp, Habito } from '../nucleo/app-foco.ts';
 import { DIAS_CURTOS, diaDaSemana, formatarCurto, formatarLongo } from '../nucleo/datas.ts';
 import type { DataIso } from '../nucleo/datas.ts';
 import {
@@ -31,8 +31,6 @@ import {
   ultimosDias,
 } from '../nucleo/habitos.ts';
 import type { CamposHabito, SituacaoDia } from '../nucleo/habitos.ts';
-import { habitoParaRotina, tirarDaRotina } from '../nucleo/fluxo.ts';
-import { LIMITES_ROTINA } from '../nucleo/rotinas.ts';
 import {
   abrirFolha,
   areaTexto,
@@ -47,6 +45,7 @@ import {
   vazio,
 } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
+import { porHabitoNaRotina } from './fluxo-acoes.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 
 const SEMANAS_DO_MAPA = 16;
@@ -434,48 +433,7 @@ function formulario(amb: Ambiente, id: string | null, valores: CamposHabito, fec
   );
 }
 
-// "Pôr na rotina": a folha do hábito já está fechada, o aviso fica no corpo da página.
-function poeNaRotina(habito: Habito, rotina: Rotina, ctx: Contexto): void {
-  const itemId = ctx.gerarId();
-  const antes = loja.app();
-  loja.mudarApp((e) => habitoParaRotina(e, { habitoId: habito.id, rotinaId: rotina.id, itemId }));
-  if (loja.app() === antes) {
-    aviso(`Uma rotina pode ter até ${String(LIMITES_ROTINA.itens)} linhas.`);
-    return;
-  }
-  aviso('Posto na rotina', () => {
-    loja.mudarApp((e) => tirarDaRotina(e, { rotinaId: rotina.id, itemId }));
-  });
-}
-
-// Com uma rotina só, põe nela; com mais de uma, pergunta qual. As duas folhas fecham antes do aviso.
-function escolherRotina(habito: Habito, fechar: () => void, ctx: Contexto): void {
-  const rotinas = loja.app().rotinas;
-  const [unica] = rotinas;
-  if (unica && rotinas.length === 1) {
-    fechar();
-    poeNaRotina(habito, unica, ctx);
-    return;
-  }
-  abrirFolha('Pôr na rotina', (corpo, fecharEscolha) => {
-    trocar(
-      corpo,
-      h(
-        'div',
-        { class: 'hab-rotinas' },
-        ...rotinas.map((rotina) =>
-          botao(rotina.nome, () => {
-            fecharEscolha();
-            fechar();
-            poeNaRotina(habito, rotina, ctx);
-          }),
-        ),
-      ),
-    );
-  });
-}
-
-function acoesDoHabito(habito: Habito, fechar: () => void, ctx: Contexto): HTMLElement {
+function acoesDoHabito(habito: Habito, fechar: () => void): HTMLElement {
   const alternarArquivo = (): void => {
     if (habito.arquivado) {
       loja.mudarApp((e) => desarquivarHabito(e, habito.id));
@@ -499,16 +457,23 @@ function acoesDoHabito(habito: Habito, fechar: () => void, ctx: Contexto): HTMLE
     'div',
     { class: 'linha-acoes hab-acoes-habito' },
     botao(habito.arquivado ? 'Desarquivar' : 'Arquivar', alternarArquivo, { variante: 'fantasma' }),
-    loja.app().rotinas.length > 0
-      ? botao(
-          'Pôr na rotina',
-          () => {
-            escolherRotina(habito, fechar, ctx);
-          },
-          { variante: 'fantasma' },
-        )
-      : null,
     botao('Excluir', excluir, { variante: 'perigo', icone: 'lixo' }),
+  );
+}
+
+// "Pôr na rotina" fica numa linha própria acima do rodapé, só se existe rotina.
+function linhaDoFluxo(habito: Habito, fechar: () => void, ctx: Contexto): HTMLElement | null {
+  if (loja.app().rotinas.length === 0) return null;
+  return h(
+    'div',
+    { class: 'linha-acoes linha-fluxo' },
+    botao(
+      'Pôr na rotina',
+      () => {
+        porHabitoNaRotina(habito, fechar, ctx);
+      },
+      { variante: 'fantasma' },
+    ),
   );
 }
 
@@ -678,7 +643,8 @@ function abrirHabito(amb: Ambiente, id: string | null): void {
     trocar(
       corpo,
       formulario(amb, id, valores, fechar),
-      habito ? acoesDoHabito(habito, fechar, amb.ctx) : null,
+      habito ? linhaDoFluxo(habito, fechar, amb.ctx) : null,
+      habito ? acoesDoHabito(habito, fechar) : null,
       habito ? painelDoHabito(amb, habito.id) : null,
     );
   });

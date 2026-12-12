@@ -8,14 +8,12 @@ import {
   abertasDaLista,
   capturar,
   listaDeTarefas,
-  virarTarefa,
   type ListaReservada,
 } from '../nucleo/fluxo.ts';
 import {
   LIMITE_NOTAS,
   concluirTarefa,
   desfazerConclusao,
-  moverTarefa,
   tarefaPorId,
   type OpcoesConclusao,
 } from '../nucleo/tarefas.ts';
@@ -23,6 +21,7 @@ import type { Tarefa } from '../nucleo/app-foco.ts';
 import { loja } from '../dados/loja.ts';
 import { aviso, botao } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
+import { virarTarefaDaIdeia } from './fluxo-acoes.ts';
 import type { Contexto } from './tipos.ts';
 
 const LINHAS_POR_CAIXA = 6;
@@ -92,18 +91,6 @@ export function barraDeCaptura(ctx: Contexto): HTMLElement {
   );
 }
 
-function aoVirarTarefa(tarefa: Tarefa): void {
-  const antes = loja.app();
-  loja.mudarApp((e) => virarTarefa(e, tarefa.id));
-  if (loja.app() === antes) {
-    aviso('Falta uma lista de tarefas');
-    return;
-  }
-  aviso('Virou tarefa', () => {
-    loja.mudarApp((e) => moverTarefa(e, tarefa.id, tarefa.listaId));
-  });
-}
-
 function aoEncerrar(tarefa: Tarefa, ctx: Contexto, mensagem: string): void {
   const proximoId = ctx.gerarId();
   const opcoes: OpcoesConclusao = { agora: ctx.agora(), hoje: ctx.hoje(), proximoId, gerarId: ctx.gerarId };
@@ -123,7 +110,7 @@ function linhaDaCaixa(tarefa: Tarefa, ctx: Contexto): HTMLElement {
     botao(
       'Virar tarefa',
       () => {
-        aoVirarTarefa(tarefa);
+        virarTarefaDaIdeia(tarefa.id);
       },
       { variante: 'fantasma' },
     ),
