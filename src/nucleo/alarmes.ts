@@ -105,7 +105,6 @@ function agendadosDosEventos(web: EstadoWeb, janela: Janela, ate: DataIso): Agen
 // janelas seguidas não repetem nem perdem disparos. Em ordem de horário.
 export function agendadosNaJanela(web: EstadoWeb, de: Instante, ate: Instante): Agendado[] {
   const fim = absoluto(de.dia, ate);
-  if (fim <= de.minutos) return [];
   const janela: Janela = {
     base: de.dia,
     inicio: de.minutos,
