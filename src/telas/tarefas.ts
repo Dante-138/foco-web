@@ -23,6 +23,7 @@ import {
   excluirLista,
   excluirSubtarefa,
   excluirTarefa,
+  moverTarefa,
   ordenarTarefas,
   pendentes,
   reabrirTarefa,
@@ -36,6 +37,7 @@ import {
   type MudancaTarefa,
   type Ordem,
 } from '../nucleo/tarefas.ts';
+import { LISTA_IDEIAS, LISTA_PROBLEMAS, desfazerHabito, tarefaParaHabito, virarTarefa } from '../nucleo/fluxo.ts';
 import { loja } from '../dados/loja.ts';
 import {
   abrirFolha,
@@ -92,6 +94,33 @@ function excluir(id: string): void {
 function alternarConclusao(t: Tarefa, ctx: Contexto): void {
   if (t.feita) loja.mudarApp((e) => reabrirTarefa(e, t.id));
   else concluir(t.id, ctx);
+}
+
+// Os passos do fluxo ideia > tarefa > hábito. Quem chama fecha a folha antes: o aviso fica no
+// corpo da página, atrás de qualquer folha aberta.
+
+function aoVirarTarefa(id: string): void {
+  const antes = tarefaPorId(loja.app(), id);
+  if (!antes) return;
+  const app = loja.app();
+  loja.mudarApp((e) => virarTarefa(e, id));
+  if (loja.app() === app) {
+    aviso('Falta uma lista de tarefas');
+    return;
+  }
+  aviso('Virou tarefa', () => {
+    loja.mudarApp((e) => moverTarefa(e, id, antes.listaId));
+  });
+}
+
+function aoVirarHabito(id: string, ctx: Contexto): void {
+  const antes = tarefaPorId(loja.app(), id);
+  if (!antes) return;
+  const habitoId = ctx.gerarId();
+  loja.mudarApp((e) => tarefaParaHabito(e, { tarefaId: id, habitoId }, ctx.agora()));
+  aviso('Virou hábito', () => {
+    loja.mudarApp((e) => desfazerHabito(e, { habitoId, antes }));
+  });
 }
 
 // ---------------------------------------------------------------- linha da tarefa
@@ -519,11 +548,42 @@ function habilitarControles(c: Controles, t: Tarefa): void {
   c.concluir.textContent = t.feita ? 'Reabrir' : 'Concluir';
 }
 
+// "Virar tarefa" só aparece em tarefa de lista reservada; "Virar hábito", em toda tarefa.
+function botoesDoFluxo(
+  id: string,
+  fechar: () => void,
+  ctx: Contexto,
+): { linha: HTMLElement; atualizar: (t: Tarefa) => void } {
+  const virarDaIdeia = botao(
+    'Virar tarefa',
+    () => {
+      fechar();
+      aoVirarTarefa(id);
+    },
+    { variante: 'fantasma' },
+  );
+  const virarHabito = botao(
+    'Virar hábito',
+    () => {
+      fechar();
+      aoVirarHabito(id, ctx);
+    },
+    { variante: 'fantasma' },
+  );
+  return {
+    linha: h('div', { class: 'linha-acoes tarefas-fluxo' }, virarDaIdeia, virarHabito),
+    atualizar: (t) => {
+      virarDaIdeia.hidden = t.listaId !== LISTA_IDEIAS && t.listaId !== LISTA_PROBLEMAS;
+    },
+  };
+}
+
 function montarDetalhes(corpo: HTMLElement, fechar: () => void, id: string, ctx: Contexto): void {
   const inicial = tarefaPorId(loja.app(), id);
   if (!inicial) return;
   const c = criarControles(inicial);
   const subs = secaoSubtarefas(id, ctx);
+  const fluxo = botoesDoFluxo(id, fechar, ctx);
   ligarControles(c, id, () => {
     const t = tarefaPorId(loja.app(), id);
     if (t) alternarConclusao(t, ctx);
@@ -536,6 +596,7 @@ function montarDetalhes(corpo: HTMLElement, fechar: () => void, id: string, ctx:
       return;
     }
     preencherControles(c, t);
+    fluxo.atualizar(t);
     subs.atualizar();
   };
   const cancelar = loja.assinar(() => {
@@ -556,6 +617,7 @@ function montarDetalhes(corpo: HTMLElement, fechar: () => void, id: string, ctx:
     ),
     campo('Lista', c.lista),
     subs.bloco,
+    fluxo.linha,
     h(
       'div',
       { class: 'linha-acoes tarefas-rodape' },

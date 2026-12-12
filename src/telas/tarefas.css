@@ -276,6 +276,11 @@
   text-decoration: line-through;
 }
 
+.tarefas-fluxo {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
 .tarefas-rodape {
   justify-content: space-between;
 }
