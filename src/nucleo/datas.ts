@@ -50,7 +50,8 @@ export function ehDataIso(valor: unknown): valor is DataIso {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const [a, m, d] = valor.split('-').map(Number) as [number, number, number];
   const data = dataUtc(a, m, d);
-  return data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === d;
+  // Mês fora de 1 a 12 ou dia fora do mês deslocam o mês de data: só ele precisa conferir.
+  return data.getUTCMonth() === m - 1;
 }
 
 export function ehHora(valor: unknown): valor is Hora {

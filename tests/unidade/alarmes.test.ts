@@ -192,6 +192,11 @@ describe('mudanças na lista', () => {
     expect(antes.alarmes).toEqual([]);
   });
 
+  it('mantém sábado (6) e domingo (0) nos dias do alarme', () => {
+    const depois = criarAlarme(web(), 'n', { rotulo: 'Feira', hora: '08:00', dias: [6, 0, 7], data: null });
+    expect(depois.alarmes[0]?.dias).toEqual([0, 6]);
+  });
+
   it('rótulo vazio vira "Alarme" e data válida é mantida', () => {
     const depois = criarAlarme(web(), 'n', { rotulo: ' ', hora: '06:30', dias: [], data: '2026-12-12' });
     expect(depois.alarmes[0]).toMatchObject({ rotulo: 'Alarme', data: '2026-12-12' });
@@ -201,6 +206,12 @@ describe('mudanças na lista', () => {
     const base = web([alarme('a')]);
     expect(criarAlarme(base, 'n', { rotulo: '', hora: '25:00', dias: [], data: null })).toBe(base);
     expect(criarAlarme(base, 'a', { rotulo: '', hora: '10:00', dias: [], data: null })).toBe(base);
+  });
+
+  it('id novo entra no fim da lista que já tem alarmes', () => {
+    const base = web([alarme('a')]);
+    const depois = criarAlarme(base, 'n', { rotulo: 'Novo', hora: '10:00', dias: [], data: null });
+    expect(depois.alarmes.map((a) => a.id)).toEqual(['a', 'n']);
   });
 
   it('edita só o alarme escolhido', () => {
@@ -215,6 +226,12 @@ describe('mudanças na lista', () => {
       data: null,
       ligado: true,
     });
+  });
+
+  it('editar apara os espaços do rótulo', () => {
+    const base = web([alarme('a')]);
+    const novo = editarAlarme(base, 'a', { rotulo: '  Remédio ', hora: '21:00', dias: [], data: null });
+    expect(novo.alarmes[0]?.rotulo).toBe('Remédio');
   });
 
   it('editar com rótulo vazio, data válida, hora inválida ou id inexistente', () => {
@@ -233,6 +250,8 @@ describe('mudanças na lista', () => {
     const base = web([alarme('a'), alarme('b', { ligado: false })]);
     expect(ligarAlarme(base, 'a', false).alarmes.map((a) => a.ligado)).toEqual([false, false]);
     expect(ligarAlarme(base, 'b', true).alarmes.map((a) => a.ligado)).toEqual([true, true]);
+    const dois = web([alarme('a'), alarme('b')]);
+    expect(ligarAlarme(dois, 'a', false).alarmes.map((a) => a.ligado)).toEqual([false, true]);
     expect(ligarAlarme(base, 'a', true)).toBe(base);
     expect(ligarAlarme(base, 'z', true)).toBe(base);
   });
