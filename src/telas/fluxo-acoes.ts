@@ -27,12 +27,15 @@ export function virarTarefaDaIdeia(id: string): void {
   });
 }
 
-// "Virar hábito": nasce um hábito diário com o nome da tarefa, e a tarefa é concluída.
+// "Virar hábito": nasce um hábito diário com o nome da tarefa, e a tarefa é concluída. Se o
+// núcleo recusa, não avisa nada: o Desfazer apagaria um hábito que já existia.
 export function virarHabitoDaTarefa(id: string, ctx: Contexto): void {
   const antes = tarefaPorId(loja.app(), id);
   if (!antes) return;
+  const app = loja.app();
   const habitoId = ctx.gerarId();
   loja.mudarApp((e) => tarefaParaHabito(e, { tarefaId: id, habitoId }, ctx.agora()));
+  if (loja.app() === app) return;
   aviso('Virou hábito', () => {
     loja.mudarApp((e) => desfazerHabito(e, { habitoId, antes }));
   });

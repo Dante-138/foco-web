@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { novoId } from '../../src/nucleo/ids.ts';
 import { expect, test } from './fixtures.ts';
 
 // Data fixa: o relógio do navegador é congelado para o teste não depender do dia.
@@ -671,6 +672,7 @@ test('sem lista comum, a tela avisa a causa, mantém o texto e não cria tarefa 
 interface Salvo {
   tarefas: { id: string; listaId: string; feita: boolean; repeticao: { cada: number; unidade: string } | null }[];
   habitos: { id: string; nome: string }[];
+  registros: Record<string, Record<string, unknown>>;
   rotinas: { id: string; itens: { id: string; texto: string; habitoId: string | null }[] }[];
 }
 
@@ -789,6 +791,41 @@ test('Virar hábito na folha da tarefa cria o hábito, encerra a repetição e o
     ['t1', false, repeticao],
     ['t2', false, null],
   ]);
+});
+
+test('Virar hábito recusado pelo núcleo não avisa nem oferece Desfazer e o hábito de antes fica', async ({ page }) => {
+  // O id do hábito novo sai de Math.random e Date.now: fixos, o teste sabe qual id vai sair e
+  // semeia um hábito que já o usa, o que faz o núcleo recusar.
+  const instante = HOJE.getTime();
+  const idRepetido = novoId(() => 0, instante);
+  const repeticao = { cada: 1, unidade: 'dia' };
+  const registros = { '2026-12-09': 'feito', '2026-12-10': 'feito' };
+  await trazerDoApp(
+    page,
+    {
+      listas: LISTAS,
+      habitos: [{ id: idRepetido, nome: 'Hábito antigo' }],
+      registros: { [idRepetido]: registros },
+      tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Beber água', prazo: '2026-12-11', repeticao }],
+    },
+    './#tarefas',
+  );
+  await page.getByText('Beber água', { exact: true }).click();
+  await semAviso(page);
+  await page.evaluate((agora) => {
+    Math.random = () => 0;
+    Date.now = () => agora;
+  }, instante);
+  await folhasAbertas(page).getByRole('button', { name: 'Virar hábito' }).click();
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await expect(page.locator('.aviso')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+  await expect(page.getByText('Beber água', { exact: true })).toBeVisible();
+  await esperarSalvo(page, (e) => e.habitos.length === 1);
+  const depois = await salvo(page);
+  expect(depois.habitos.map((x) => [x.id, x.nome])).toEqual([[idRepetido, 'Hábito antigo']]);
+  expect(depois.registros[idRepetido]).toEqual(registros);
+  expect(depois.tarefas.map((t) => [t.id, t.feita, t.repeticao])).toEqual([['t1', false, repeticao]]);
 });
 
 test('Virar tarefa só aparece na folha de uma tarefa de lista reservada e o Desfazer devolve a ideia', async ({
