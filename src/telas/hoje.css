@@ -143,6 +143,34 @@
   gap: 10px;
 }
 
+/* Barra de captura do painel: anotar sem sair do lugar. */
+.captura {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 10px;
+  border-radius: var(--raio);
+  background: var(--sup-1);
+}
+
+.captura-campo {
+  flex: 1 1 320px;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.captura-acoes {
+  display: flex;
+  gap: 8px;
+}
+
+.caixa-linha .botao {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
 @media (max-width: 860px) {
   .hoje-grade {
     grid-template-columns: minmax(0, 1fr);

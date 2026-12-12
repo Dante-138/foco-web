@@ -1,0 +1,365 @@
+import { describe, expect, it } from 'vitest';
+import { sanearApp, type EstadoApp } from '../../src/nucleo/app-foco.ts';
+import {
+  LISTA_IDEIAS,
+  LISTA_PROBLEMAS,
+  abertasDaLista,
+  capturar,
+  dividirTexto,
+  habitoParaRotina,
+  listaDeTarefas,
+  tarefaParaHabito,
+  virarTarefa,
+} from '../../src/nucleo/fluxo.ts';
+import { ESQUEMA_APP, carimbar, mesclar, pedacos, remontar, type Copia } from '../../src/nucleo/sincronia.ts';
+import { excluirLista, renomearLista } from '../../src/nucleo/tarefas.ts';
+
+const gerarId = (): string => 'novo';
+const app = (dados: Record<string, unknown>): EstadoApp =>
+  sanearApp({ listas: [{ id: 'l1', nome: 'Casa' }], ...dados }, gerarId).estado;
+const opcoes = { agora: 1000, hoje: '2026-12-11', proximoId: 'prox', gerarId } as const;
+
+// Frase de palavras de 5 letras ("abcde") separadas por um espaço, sem espaço no fim.
+// O caractere 201 cai dentro da 34a palavra: o corte do título fica nas 33 primeiras.
+const frase = (tamanho: number): string =>
+  'abcde '
+    .repeat(Math.ceil(tamanho / 6))
+    .slice(0, tamanho)
+    .trimEnd();
+const TITULO_DA_FRASE = 'abcde '.repeat(33).trimEnd();
+
+describe('listaDeTarefas', () => {
+  const listas = [
+    { id: LISTA_IDEIAS, nome: 'Ideias' },
+    { id: 'l1', nome: 'Casa' },
+    { id: 'l2', nome: 'Trabalho' },
+    { id: LISTA_PROBLEMAS, nome: 'Problemas' },
+  ];
+
+  it('usa a lista aberta quando ela é comum', () => {
+    expect(listaDeTarefas(app({ listas, listaAtiva: 'l2' }))?.id).toBe('l2');
+  });
+
+  it('com uma reservada aberta, usa a primeira comum', () => {
+    expect(listaDeTarefas(app({ listas, listaAtiva: LISTA_IDEIAS }))?.id).toBe('l1');
+    expect(listaDeTarefas(app({ listas, listaAtiva: 'estrela' }))?.id).toBe('l1');
+  });
+
+  it('sem lista comum devolve nada', () => {
+    expect(listaDeTarefas(app({ listas: listas.filter((l) => l.id === LISTA_PROBLEMAS) }))).toBeUndefined();
+  });
+});
+
+describe('dividirTexto', () => {
+  it('texto de uma linha curta é o título e não tem notas', () => {
+    expect(dividirTexto('  Ligar para o banco  ')).toEqual({ titulo: 'Ligar para o banco', notas: '' });
+  });
+
+  it('com mais de uma linha, o título é a primeira e as notas levam o texto inteiro', () => {
+    expect(dividirTexto('Ligar para o banco \n\ncom o número da conta\n')).toEqual({
+      titulo: 'Ligar para o banco',
+      notas: 'Ligar para o banco \n\ncom o número da conta',
+    });
+  });
+
+  it('linha de exatamente 200 caracteres cabe no título', () => {
+    const exata = `${'a'.repeat(100)} ${'b'.repeat(99)}`;
+    expect(exata).toHaveLength(200);
+    expect(dividirTexto(exata)).toEqual({ titulo: exata, notas: '' });
+  });
+
+  it('linha maior que o limite é cortada no fim de uma palavra e o texto inteiro vai para as notas', () => {
+    const texto = frase(450);
+    expect(dividirTexto(texto)).toEqual({ titulo: TITULO_DA_FRASE, notas: texto });
+  });
+
+  it('o limite caindo logo depois de uma palavra mantém a palavra inteira', () => {
+    // 199 letras + espaço no índice 199 + "fim": a palavra de 199 letras termina antes do limite
+    const palavra = 'a'.repeat(199);
+    expect(dividirTexto(`${palavra} fim`)).toEqual({ titulo: palavra, notas: `${palavra} fim` });
+    // espaço exatamente no índice 200: o título tem 200 caracteres
+    const maior = 'b'.repeat(200);
+    expect(dividirTexto(`${maior} fim`)).toEqual({ titulo: maior, notas: `${maior} fim` });
+  });
+
+  it('espaços repetidos antes do corte não ficam no título', () => {
+    const texto = `${'a'.repeat(100)}     ${'b'.repeat(150)}`;
+    expect(dividirTexto(texto).titulo).toBe('a'.repeat(100));
+  });
+
+  it('palavra única maior que o limite é cortada no limite', () => {
+    const texto = 'z'.repeat(350);
+    expect(dividirTexto(texto)).toEqual({ titulo: 'z'.repeat(200), notas: texto });
+  });
+
+  it('uma palavra curta no começo e uma enorme depois: corta depois da curta', () => {
+    const texto = `oi ${'z'.repeat(350)}`;
+    expect(dividirTexto(texto)).toEqual({ titulo: 'oi', notas: texto });
+  });
+
+  it('texto vazio ou só espaço não tem título', () => {
+    expect(dividirTexto(' \n ')).toEqual({ titulo: '', notas: '' });
+  });
+});
+
+describe('capturar', () => {
+  it('cria a lista reservada com o id fixo e o nome, e a tarefa nela', () => {
+    const r = capturar(app({}), { id: 't1', texto: ' Ideia boa ', agora: 5, lista: LISTA_IDEIAS });
+    expect(r.listas).toEqual([
+      { id: 'l1', nome: 'Casa' },
+      { id: LISTA_IDEIAS, nome: 'Ideias' },
+    ]);
+    expect(r.tarefas).toHaveLength(1);
+    expect(r.tarefas[0]).toMatchObject({
+      id: 't1',
+      listaId: LISTA_IDEIAS,
+      titulo: 'Ideia boa',
+      notas: '',
+      criadaEm: 5,
+      feita: false,
+    });
+  });
+
+  it('problema cria a lista Problemas', () => {
+    const r = capturar(app({}), { id: 't1', texto: 'Alarme não toca', agora: 5, lista: LISTA_PROBLEMAS });
+    expect(r.listas.at(-1)).toEqual({ id: LISTA_PROBLEMAS, nome: 'Problemas' });
+    expect(r.tarefas[0]?.listaId).toBe(LISTA_PROBLEMAS);
+  });
+
+  it('lista que já existe, mesmo renomeada, é usada como está', () => {
+    const inicial = capturar(app({}), { id: 't1', texto: 'a', agora: 1, lista: LISTA_IDEIAS });
+    const renomeada = renomearLista(inicial, LISTA_IDEIAS, 'Caixa de ideias');
+    const r = capturar(renomeada, { id: 't2', texto: 'b', agora: 2, lista: LISTA_IDEIAS });
+    expect(r.listas).toEqual([
+      { id: 'l1', nome: 'Casa' },
+      { id: LISTA_IDEIAS, nome: 'Caixa de ideias' },
+    ]);
+    expect(r.tarefas.map((t) => t.id)).toEqual(['t1', 't2']);
+  });
+
+  it('lista apagada pelo usuário nasce de novo na próxima captura', () => {
+    const inicial = capturar(app({}), { id: 't1', texto: 'a', agora: 1, lista: LISTA_IDEIAS });
+    const apagada = excluirLista(inicial, LISTA_IDEIAS);
+    expect(apagada.listas.map((l) => l.id)).toEqual(['l1']);
+    const r = capturar(apagada, { id: 't2', texto: 'b', agora: 2, lista: LISTA_IDEIAS });
+    expect(r.listas.map((l) => l.id)).toEqual(['l1', LISTA_IDEIAS]);
+    expect(r.tarefas.map((t) => t.id)).toEqual(['t2']);
+  });
+
+  it('o mesmo texto duas vezes, com ids diferentes, vira duas tarefas', () => {
+    const um = capturar(app({}), { id: 't1', texto: 'Repetida', agora: 1, lista: LISTA_IDEIAS });
+    const dois = capturar(um, { id: 't2', texto: 'Repetida', agora: 2, lista: LISTA_IDEIAS });
+    expect(dois.tarefas.map((t) => [t.id, t.titulo])).toEqual([
+      ['t1', 'Repetida'],
+      ['t2', 'Repetida'],
+    ]);
+  });
+
+  it('id de tarefa repetido não cria nada, nem a lista', () => {
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Antiga' }] });
+    expect(capturar(base, { id: 't1', texto: 'Nova', agora: 1, lista: LISTA_IDEIAS })).toBe(base);
+    expect(base.listas.map((l) => l.id)).toEqual(['l1']);
+  });
+
+  it('texto vazio ou só espaço não cria nada', () => {
+    const base = app({});
+    expect(capturar(base, { id: 't1', texto: '', agora: 1, lista: LISTA_IDEIAS })).toBe(base);
+    expect(capturar(base, { id: 't1', texto: ' \n  ', agora: 1 })).toBe(base);
+  });
+
+  it('texto longo: título cortado em fim de palavra e o texto inteiro nas notas', () => {
+    const texto = frase(900);
+    const r = capturar(app({}), { id: 't1', texto, agora: 1, lista: LISTA_IDEIAS });
+    expect(r.tarefas[0]?.titulo).toBe(TITULO_DA_FRASE);
+    expect(r.tarefas[0]?.notas).toBe(texto);
+  });
+
+  it('o limite das notas é aceito inteiro e passando dele nada é criado', () => {
+    const base = app({});
+    const justo = 'a'.repeat(2000);
+    expect(capturar(base, { id: 't1', texto: justo, agora: 1, lista: LISTA_IDEIAS }).tarefas[0]?.notas).toBe(justo);
+    expect(capturar(base, { id: 't1', texto: `${justo}y`, agora: 1, lista: LISTA_IDEIAS })).toBe(base);
+  });
+
+  it('sem lista reservada, vai para a lista das tarefas comuns', () => {
+    const base = app({
+      listas: [
+        { id: LISTA_IDEIAS, nome: 'Ideias' },
+        { id: 'l1', nome: 'Casa' },
+      ],
+    });
+    const r = capturar(base, { id: 't1', texto: 'Comprar café', agora: 1 });
+    expect(r.tarefas[0]).toMatchObject({ id: 't1', listaId: 'l1', titulo: 'Comprar café' });
+    expect(r.listas).toBe(base.listas);
+  });
+
+  it('sem lista reservada e sem lista comum, não cria nada', () => {
+    const base = app({ listas: [{ id: LISTA_IDEIAS, nome: 'Ideias' }] });
+    expect(capturar(base, { id: 't1', texto: 'Comprar café', agora: 1 })).toBe(base);
+  });
+});
+
+describe('abertasDaLista', () => {
+  it('lista só as abertas da lista pedida, da mais nova para a mais antiga', () => {
+    const base = app({
+      listas: [
+        { id: LISTA_IDEIAS, nome: 'Ideias' },
+        { id: LISTA_PROBLEMAS, nome: 'Problemas' },
+        { id: 'l1', nome: 'Casa' },
+      ],
+      tarefas: [
+        { id: 'a', listaId: LISTA_IDEIAS, titulo: 'a', criadaEm: 1 },
+        { id: 'b', listaId: LISTA_IDEIAS, titulo: 'b', criadaEm: 3 },
+        { id: 'c', listaId: LISTA_IDEIAS, titulo: 'c', criadaEm: 9, feita: true, feitaEm: 10 },
+        { id: 'd', listaId: LISTA_PROBLEMAS, titulo: 'd', criadaEm: 7 },
+        { id: 'e', listaId: 'l1', titulo: 'e', criadaEm: 8 },
+        { id: 'f', listaId: LISTA_IDEIAS, titulo: 'f', criadaEm: 2 },
+      ],
+    });
+    expect(abertasDaLista(base, LISTA_IDEIAS).map((t) => t.id)).toEqual(['b', 'f', 'a']);
+    expect(abertasDaLista(base, LISTA_PROBLEMAS).map((t) => t.id)).toEqual(['d']);
+  });
+});
+
+describe('virarTarefa', () => {
+  const listas = [
+    { id: LISTA_IDEIAS, nome: 'Ideias' },
+    { id: LISTA_PROBLEMAS, nome: 'Problemas' },
+    { id: 'l1', nome: 'Casa' },
+    { id: 'l2', nome: 'Trabalho' },
+  ];
+  const tarefas = [
+    { id: 'i1', listaId: LISTA_IDEIAS, titulo: 'Ideia', notas: 'detalhe', criadaEm: 4 },
+    { id: 'p1', listaId: LISTA_PROBLEMAS, titulo: 'Problema', criadaEm: 5 },
+    { id: 'c1', listaId: 'l1', titulo: 'Comum', criadaEm: 6 },
+  ];
+
+  it('move a mesma tarefa da lista Ideias para a lista das comuns, sem mudar o resto', () => {
+    const base = app({ listas, tarefas, listaAtiva: 'l2' });
+    const r = virarTarefa(base, 'i1');
+    expect(r.tarefas.find((t) => t.id === 'i1')).toEqual({
+      ...base.tarefas.find((t) => t.id === 'i1'),
+      listaId: 'l2',
+    });
+    expect(r.tarefas.map((t) => t.id)).toEqual(['i1', 'p1', 'c1']);
+    expect(r.tarefas.slice(1)).toEqual(base.tarefas.slice(1));
+  });
+
+  it('com a lista Ideias aberta, vai para a primeira comum', () => {
+    expect(virarTarefa(app({ listas, tarefas, listaAtiva: LISTA_IDEIAS }), 'i1').tarefas[0]?.listaId).toBe('l1');
+  });
+
+  it('um problema também vira tarefa', () => {
+    const r = virarTarefa(app({ listas, tarefas, listaAtiva: 'l2' }), 'p1');
+    expect(r.tarefas.find((t) => t.id === 'p1')?.listaId).toBe('l2');
+  });
+
+  it('só vale para tarefa que está numa lista reservada', () => {
+    const base = app({ listas, tarefas });
+    expect(virarTarefa(base, 'c1')).toBe(base);
+    expect(virarTarefa(base, 'nao-existe')).toBe(base);
+  });
+
+  it('sem lista comum de destino, a ideia continua onde está', () => {
+    const base = app({ listas: listas.slice(0, 2), tarefas: tarefas.slice(0, 2) });
+    expect(virarTarefa(base, 'i1')).toBe(base);
+    expect(virarTarefa(base, 'p1')).toBe(base);
+  });
+});
+
+describe('tarefaParaHabito', () => {
+  const habito = { id: 'h0', nome: 'Existente' };
+
+  it('cria o hábito diário e conclui a tarefa aberta', () => {
+    const r = tarefaParaHabito(
+      app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler 10 páginas' }] }),
+      { tarefaId: 't1', habitoId: 'h1' },
+      opcoes,
+    );
+    expect(r.habitos[0]).toMatchObject({
+      id: 'h1',
+      nome: 'Ler 10 páginas',
+      tipo: 'simnao',
+      diasDaSemana: [0, 1, 2, 3, 4, 5, 6],
+    });
+    expect(r.tarefas.find((t) => t.id === 't1')?.feita).toBe(true);
+  });
+
+  it('tarefa já feita só ganha o hábito; tarefa inexistente não muda nada', () => {
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler', feita: true, feitaEm: 5 }] });
+    const r = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h1' }, opcoes);
+    expect(r.habitos).toHaveLength(1);
+    expect(r.tarefas[0]?.feitaEm).toBe(5);
+    expect(tarefaParaHabito(base, { tarefaId: 'x', habitoId: 'h1' }, opcoes)).toBe(base);
+  });
+
+  it('id de hábito repetido: o hábito não é criado e a tarefa continua aberta', () => {
+    const base = app({ habitos: [habito], tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Ler' }] });
+    const r = tarefaParaHabito(base, { tarefaId: 't1', habitoId: 'h0' }, opcoes);
+    expect(r).toBe(base);
+    expect(r.tarefas[0]?.feita).toBe(false);
+  });
+});
+
+describe('habitoParaRotina', () => {
+  const habitos = [{ id: 'h1', nome: 'Beber água' }];
+
+  it('põe na rotina do dia, ligado ao hábito', () => {
+    // 2026-12-11 é sexta-feira (5).
+    const base = app({
+      habitos,
+      rotinas: [
+        { id: 'r1', nome: 'Fim de semana', diasDaSemana: [6] },
+        { id: 'r2', nome: 'Semana', diasDaSemana: [5] },
+      ],
+    });
+    const r = habitoParaRotina(base, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11');
+    expect(r.rotinas[0]?.itens).toEqual([]);
+    expect(r.rotinas[1]?.itens).toEqual([{ id: 'i1', tipo: 'item', texto: 'Beber água', hora: null, habitoId: 'h1' }]);
+  });
+
+  it('sem rotina do dia usa a primeira; sem rotina ou sem hábito não muda nada', () => {
+    const base = app({ habitos, rotinas: [{ id: 'r1', nome: 'Manhã', diasDaSemana: [] }] });
+    expect(habitoParaRotina(base, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11').rotinas[0]?.itens[0]?.habitoId).toBe(
+      'h1',
+    );
+    const semRotina = app({ habitos });
+    expect(habitoParaRotina(semRotina, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11')).toBe(semRotina);
+    expect(habitoParaRotina(base, { habitoId: 'x', itemId: 'i1' }, '2026-12-11')).toBe(base);
+  });
+
+  it('id de item repetido: nada é criado e o item que já existe não ganha a ligação', () => {
+    const base = app({
+      habitos,
+      rotinas: [
+        {
+          id: 'r1',
+          nome: 'Manhã',
+          diasDaSemana: [5],
+          itens: [{ id: 'i1', tipo: 'item', texto: 'Outro item' }],
+        },
+      ],
+    });
+    const r = habitoParaRotina(base, { habitoId: 'h1', itemId: 'i1' }, '2026-12-11');
+    expect(r).toBe(base);
+    expect(r.rotinas[0]?.itens[0]?.habitoId).toBeNull();
+  });
+});
+
+describe('a lista reservada na sincronia', () => {
+  it('duas cópias que criaram a lista cada uma do seu lado juntam numa lista só, com as tarefas das duas', () => {
+    const base = app({});
+    const copiaDe = (id: string, agora: number): Copia => {
+      const estado = capturar(base, { id, texto: `Ideia ${id}`, agora, lista: LISTA_IDEIAS });
+      const depois = pedacos({ ...estado }, ESQUEMA_APP);
+      return { pedacos: depois, carimbos: carimbar({}, pedacos({ ...base }, ESQUEMA_APP), depois, agora) };
+    };
+    const juntos = mesclar(copiaDe('a', 10), copiaDe('b', 20), ESQUEMA_APP);
+    const estado = sanearApp(remontar(juntos.pedacos, {}, ESQUEMA_APP), gerarId).estado;
+    expect(estado.listas.map((l) => l.id)).toEqual(['l1', LISTA_IDEIAS]);
+    expect(estado.tarefas.map((t) => [t.id, t.listaId]).sort()).toEqual([
+      ['a', LISTA_IDEIAS],
+      ['b', LISTA_IDEIAS],
+    ]);
+  });
+});

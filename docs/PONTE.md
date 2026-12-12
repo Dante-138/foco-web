@@ -21,6 +21,32 @@ Regras:
 - Versão do app maior que a do site: o site recusa o backup ("versão mais nova") até ser
   atualizado. Ao subir o formato do app, atualizar `VERSAO_APP` e os tipos aqui.
 
+## Listas reservadas
+
+Ideia e problema são tarefas de duas listas do estado do app (versão 11, sem mudar a versão):
+
+| Lista     | Id fixo     | Nome ao criar | Tarefa                               | Encerrar                     |
+| --------- | ----------- | ------------- | ------------------------------------ | ---------------------------- |
+| Ideias    | `ideias`    | Ideias        | título: a ideia; notas: o detalhe    | "Arquivar" conclui a tarefa  |
+| Problemas | `problemas` | Problemas     | título: o problema; notas: a solução | "Resolvido" conclui a tarefa |
+
+Regras:
+
+- Quem precisar primeiro cria a lista, com o id fixo, para as duas pontas chegarem na mesma lista
+  mesmo criando cada uma do seu lado. Uma ponta que não conhece o assunto mostra as duas como
+  listas comuns, sem quebrar.
+- O usuário pode renomear a lista: o que vale é o id. Se ele a apagar, a próxima captura cria de
+  novo.
+- Texto longo: o título é a primeira linha, até 200 caracteres, cortado em fim de palavra. Se
+  algo ficou de fora do título, o texto inteiro vai para as notas (até 2000 caracteres).
+
+Conferido no app (`esquema.js` e `mesclar.js`), nas duas pontas:
+
+1. O id de lista aceita um texto fixo: vale qualquer texto de 1 a 64 caracteres.
+2. O saneamento não descarta nem troca esse id (só repetido ou vazio é descartado).
+3. A junção de duas cópias que criaram `ideias` cada uma do seu lado dá uma lista só, com as
+   tarefas das duas: a lista é um pedaço por id e cada tarefa é outro pedaço, por id.
+
 ## v1: backup em texto (funciona hoje)
 
 - **App para o site:** no app, Ajustes > Backup > Copiar; no site, "Ponte com o app" > Trazer

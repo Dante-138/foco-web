@@ -23,9 +23,11 @@ import {
 } from '../nucleo/painel.ts';
 import { emQuanto, marcarItem } from '../nucleo/rotinas.ts';
 import { concluirTarefa, criarTarefa, desfazerConclusao, rotuloPrazo, tarefaPorId } from '../nucleo/tarefas.ts';
+import { LISTA_IDEIAS, LISTA_PROBLEMAS } from '../nucleo/fluxo.ts';
 import { diaLocalDe, instanteLocal } from '../servicos/alarmes.ts';
 import { aviso, cartao, chip, entrada, marcador, vazio } from '../ui/componentes.ts';
 import { comLargura, h, trocar } from '../ui/dom.ts';
+import { barraDeCaptura, desenharCaixa } from './painel-captura.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 
 const ESPERA_FECHAMENTO_MS = 600;
@@ -397,6 +399,8 @@ export const montar: MontarTela = (raiz, ctx) => {
   const habitos = h('div');
   const agenda = h('div');
   const metas = h('div');
+  const ideias = h('div');
+  const problemas = h('div');
   const fechamento = montarFechamento(ctx);
 
   const redesenhar = (): void => {
@@ -407,12 +411,15 @@ export const montar: MontarTela = (raiz, ctx) => {
     desenharHabitos(habitos, ctx);
     desenharAgenda(agenda, ctx);
     desenharMetas(metas, ctx);
+    desenharCaixa(ideias, ctx, LISTA_IDEIAS);
+    desenharCaixa(problemas, ctx, LISTA_PROBLEMAS);
     fechamento.atualizar(ctx.hoje());
   };
 
   trocar(
     raiz,
     topo,
+    barraDeCaptura(ctx),
     faixa,
     h(
       'div',
@@ -427,6 +434,8 @@ export const montar: MontarTela = (raiz, ctx) => {
       h(
         'div',
         { class: 'hoje-coluna' },
+        cartao('Ideias', ideias),
+        cartao('Problemas', problemas),
         cartao('Agenda de hoje', agenda),
         cartao('Metas da semana', metas, link('metas', 'Ver metas')),
         cartao('Fechamento do dia', fechamento.elemento),

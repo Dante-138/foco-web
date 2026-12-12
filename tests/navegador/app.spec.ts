@@ -491,3 +491,72 @@ test('Ctrl+K cria uma tarefa para hoje sem sair do teclado', async ({ page }) =>
   await page.goto('./#tarefas');
   await expect(page.getByText('Revisar o PR')).toBeVisible();
 });
+
+function caixa(page: Page, titulo: string) {
+  return page.locator('.cartao', { has: page.getByRole('heading', { name: titulo, exact: true }) });
+}
+
+test('a captura anota ideia e problema em listas do app, que aparecem na tela Tarefas', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  await expect(campo).toHaveAttribute('maxlength', '2000');
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+
+  await campo.fill('Painel de ideias');
+  await campo.press('Enter');
+  await expect(caixa(page, 'Ideias').getByText('Painel de ideias')).toBeVisible();
+  await expect(campo).toHaveValue('');
+
+  await campo.fill('Alarme não toca');
+  await page.getByRole('button', { name: 'Problema', exact: true }).click();
+  await expect(caixa(page, 'Problemas').getByText('Alarme não toca')).toBeVisible();
+
+  await campo.press('Enter');
+  await expect(campo).toBeFocused();
+  await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(1);
+
+  await page.goto('./#tarefas');
+  await expect(page.locator('.lista-nome', { hasText: /^Ideias$/ })).toHaveCount(1);
+  await expect(page.locator('.lista-nome', { hasText: /^Problemas$/ })).toHaveCount(1);
+});
+
+test('o botão Tarefa não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  const palavras = 'abcde '.repeat(60).trim();
+  await campo.fill(palavras);
+  await page.getByRole('button', { name: 'Tarefa', exact: true }).click();
+  await expect(campo).toHaveValue('');
+
+  await page.goto('./#tarefas');
+  const titulo = 'abcde '.repeat(33).trim();
+  await expect(page.getByText(titulo, { exact: true })).toBeVisible();
+  await page.getByText(titulo, { exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Notas' })).toHaveValue(palavras);
+});
+
+test('Virar tarefa tira a ideia da caixa e põe a tarefa na lista comum', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  await campo.fill('Revisar o plano da semana');
+  await campo.press('Enter');
+  const linha = caixa(page, 'Ideias').locator('li', { hasText: 'Revisar o plano da semana' });
+  await linha.getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+
+  await page.goto('./#tarefas');
+  await expect(page.locator('.lista-item.ativa .lista-nome')).not.toHaveText('Ideias');
+  await expect(page.getByText('Revisar o plano da semana')).toBeVisible();
+});
+
+test('Arquivar e Resolvido fecham a linha e o Desfazer devolve', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Capturar' });
+  await campo.fill('Ideia para arquivar');
+  await campo.press('Enter');
+  await caixa(page, 'Ideias').getByRole('button', { name: 'Arquivar' }).click();
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(caixa(page, 'Ideias').getByText('Ideia para arquivar')).toBeVisible();
+
+  await campo.fill('Problema para resolver');
+  await page.getByRole('button', { name: 'Problema', exact: true }).click();
+  await caixa(page, 'Problemas').getByRole('button', { name: 'Resolvido' }).click();
+  await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema em aberto');
+});
