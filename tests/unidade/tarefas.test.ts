@@ -267,6 +267,31 @@ describe('ordem e grupos', () => {
     expect(porPrazo(comPrazo, semPrazo)).toBeLessThan(0);
     expect(porPrazo(semPrazo, comPrazo)).toBeGreaterThan(0);
   });
+  it('porPrazo: sinal exato nas duas ordens para cada combinação de prazo, hora e criação', () => {
+    const sinal = (x: Tarefa, y: Tarefa): number[] => [Math.sign(porPrazo(x, y)), Math.sign(porPrazo(y, x))];
+    const comHora = tarefa({ id: 'a', prazo: '2026-12-11', hora: '09:00', criadaEm: 9 });
+    const outraSemHora = tarefa({ id: 'b', prazo: '2026-12-11', criadaEm: 1 });
+    const tarde = tarefa({ id: 'c', prazo: '2026-12-11', hora: '18:00', criadaEm: 1 });
+    const antiga = tarefa({ id: 'd', prazo: '2026-12-11', criadaEm: 1 });
+    const nova = tarefa({ id: 'e', prazo: '2026-12-11', criadaEm: 2 });
+    const comPrazo = tarefa({ id: 'f', prazo: '2026-12-20', criadaEm: 9 });
+    const semPrazo = tarefa({ id: 'g', criadaEm: 1 });
+    const outraSemPrazo = tarefa({ id: 'h', criadaEm: 2 });
+    const mesmaCriacao = tarefa({ id: 'i', criadaEm: 1 });
+    // Mesmo prazo, hora de um lado só: quem tem hora vem antes, mesmo criada depois.
+    expect(sinal(comHora, outraSemHora)).toEqual([-1, 1]);
+    // Mesmo prazo, horas diferentes: a hora mais cedo vem antes, mesmo criada depois.
+    expect(sinal(comHora, tarde)).toEqual([-1, 1]);
+    // Mesmo prazo, sem hora nos dois: decide a criação.
+    expect(sinal(antiga, nova)).toEqual([-1, 1]);
+    // Com prazo contra sem prazo: o com prazo vem antes, mesmo criado depois.
+    expect(sinal(comPrazo, semPrazo)).toEqual([-1, 1]);
+    // Sem prazo nos dois: decide a criação.
+    expect(sinal(semPrazo, outraSemPrazo)).toEqual([-1, 1]);
+    // Tudo igual: empate.
+    expect(sinal(semPrazo, mesmaCriacao)).toEqual([0, 0]);
+    expect(sinal(antiga, { ...antiga, id: 'j' })).toEqual([0, 0]);
+  });
 
   it('agrupa por prazo na ordem, sem grupos vazios', () => {
     const lista = [
