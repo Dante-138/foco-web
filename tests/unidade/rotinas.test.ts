@@ -82,6 +82,18 @@ describe('criar, renomear, selecionar e excluir rotina', () => {
     expect(criarRotina(base, { id: 'r1', nome: 'outra' })).toBe(base);
   });
 
+  it('id repetido não cria, seja o primeiro ou o último da lista', () => {
+    const base = estadoCom([rotina('r1', []), rotina('r2', [])]);
+    expect(criarRotina(base, { id: 'r1', nome: 'outra' })).toBe(base);
+    expect(criarRotina(base, { id: 'r2', nome: 'outra' })).toBe(base);
+  });
+
+  it('o corte no limite não deixa espaço no fim do nome', () => {
+    const base = estadoCom([rotina('r1', [])]);
+    const nome = `${'x'.repeat(LIMITES_ROTINA.nome - 1)} resto`;
+    expect(criarRotina(base, { id: 'r2', nome }).rotinas[1]?.nome).toBe('x'.repeat(LIMITES_ROTINA.nome - 1));
+  });
+
   it('renomeia; em branco, igual ou rotina inexistente não mudam nada', () => {
     const base = estadoCom([rotina('r1', [])]);
     expect(renomearRotina(base, 'r1', '  Manhã ').rotinas[0]?.nome).toBe('Manhã');
@@ -114,6 +126,12 @@ describe('criar, renomear, selecionar e excluir rotina', () => {
     expect(excluirRotina(base, 'zz')).toBe(base);
   });
 
+  it('excluir uma rotina que não é a aberta mantém a aberta, mesmo sem ser a primeira', () => {
+    const base = estadoCom([rotina('r1', []), rotina('r2', []), rotina('r3', [])], { rotinaAtiva: 'r3' });
+    expect(excluirRotina(base, 'r1').rotinaAtiva).toBe('r3');
+    expect(excluirRotina(base, 'r2').rotinaAtiva).toBe('r3');
+  });
+
   it('buscarRotina acha por id e devolve null sem id', () => {
     const base = estadoCom([rotina('r1', [])]);
     expect(buscarRotina(base, 'r1')?.id).toBe('r1');
@@ -129,6 +147,11 @@ describe('dias da semana', () => {
     expect(novo.rotinas[1]?.diasDaSemana).toEqual([0, 1, 3]);
     expect(novo.rotinas[0]?.diasDaSemana).toEqual([2]);
     expect(definirDiasRotina(base, 'zz', [1])).toBe(base);
+  });
+
+  it('aceita do domingo (0) ao sábado (6)', () => {
+    const base = estadoCom([rotina('r1', [])]);
+    expect(definirDiasRotina(base, 'r1', [6, 5, 7, 0]).rotinas[0]?.diasDaSemana).toEqual([0, 5, 6]);
   });
 
   it('alterna um dia: liga e desliga', () => {
@@ -148,6 +171,13 @@ describe('dias da semana', () => {
     expect(descreverDias([4])).toBe('qui');
     expect(descreverDias([])).toBe('');
     expect(descreverDias([9])).toBe('');
+  });
+
+  it('escreve o nome de cada dia, do domingo ao sábado', () => {
+    expect(descreverDias([0])).toBe('dom');
+    expect(descreverDias([6])).toBe('sáb');
+    expect(descreverDias([0, 3])).toBe('dom e qua');
+    expect(descreverDias([3, 6])).toBe('qua e sáb');
   });
 
   it('acha a rotina do dia pelo dia da semana de hoje', () => {
@@ -196,6 +226,17 @@ describe('itens', () => {
     expect(adicionarItem(base, { rotinaId: 'r1', id: 'b', tipo: 'item', texto: '   ' })).toBe(base);
     expect(adicionarItem(base, { rotinaId: 'r1', id: 'a', tipo: 'item', texto: 'outro' })).toBe(base);
     expect(adicionarItem(base, { rotinaId: 'zz', id: 'b', tipo: 'item', texto: 'B' })).toBe(base);
+  });
+
+  it('recusa id repetido em qualquer posição da rotina', () => {
+    const dois = estadoCom([rotina('r1', [item('a', 'A'), item('b', 'B')])]);
+    expect(adicionarItem(dois, { rotinaId: 'r1', id: 'a', tipo: 'item', texto: 'outro' })).toBe(dois);
+    expect(adicionarItem(dois, { rotinaId: 'r1', id: 'b', tipo: 'item', texto: 'outro' })).toBe(dois);
+  });
+
+  it('adiciona o primeiro item de uma rotina vazia', () => {
+    const vazia = estadoCom([rotina('r1', [])]);
+    expect(ids(itensDa(adicionarItem(vazia, { rotinaId: 'r1', id: 'a', tipo: 'item', texto: 'A' })))).toEqual(['a']);
   });
 
   it('respeita o limite de itens por rotina', () => {
@@ -329,6 +370,12 @@ describe('ligação com hábito', () => {
     expect(ligarItem(e, ref('zz'), 'h1')).toBe(e);
     expect(ligarItem(e, ref('a', 'zz'), 'h1')).toBe(e);
   });
+
+  it('liga só o item pedido e aceita qualquer hábito da lista', () => {
+    const dois = estadoCom([rotina('r1', [item('a', 'A'), item('b', 'B')])], { habitos: [habito('h1'), habito('h2')] });
+    expect(itensDa(ligarItem(dois, ref('b'), 'h2')).map((i) => i.habitoId)).toEqual([null, 'h2']);
+    expect(itensDa(ligarItem(dois, ref('a'), 'h1')).map((i) => i.habitoId)).toEqual(['h1', null]);
+  });
 });
 
 describe('registroAposItem', () => {
@@ -432,6 +479,44 @@ describe('marcar item no dia', () => {
     const novo = marcarItem(e, marca('a', true));
     expect(novo.marcasRotina.porRotina['r1']).toEqual(['a']);
     expect(novo.registros).toEqual({});
+  });
+
+  it('marcar numa rotina guarda as marcas das outras no mesmo dia', () => {
+    const e = estadoCom([rotina('r1', [item('a', 'A')]), rotina('r2', [item('c', 'C')])], {
+      marcasRotina: { data: HOJE, porRotina: { r2: ['c'] } },
+    });
+    expect(marcarItem(e, marca('a', true)).marcasRotina).toEqual({ data: HOJE, porRotina: { r1: ['a'], r2: ['c'] } });
+  });
+
+  it('o registro vai para o hábito do item, não para o primeiro da lista', () => {
+    const e = estadoCom([rotina('r1', [item('a', 'A', null, 'h2')])], { habitos: [habito('h1'), habito('h2')] });
+    expect(marcarItem(e, marca('a', true)).registros).toEqual({ h2: { [HOJE]: 'feito' } });
+  });
+
+  it('desmarcar só conta outros itens marcados do mesmo hábito', () => {
+    const e = estadoCom(
+      [
+        rotina('r1', [
+          item('a', 'A', null, 'h1'),
+          item('c', 'C'),
+          item('d', 'D', null, 'h2'),
+          item('f', 'F', null, 'h1'),
+        ]),
+        rotina('r2', [item('g', 'G', null, 'h1')]),
+      ],
+      { habitos: [habito('h1'), habito('h2')] },
+    );
+    const marcados = ['a', 'c', 'd'].reduce((acc, id) => marcarItem(acc, marca(id, true)), e);
+    expect(marcados.registros).toEqual({ h1: { [HOJE]: 'feito' }, h2: { [HOJE]: 'feito' } });
+    expect(marcarItem(marcados, marca('a', false)).registros).toEqual({ h2: { [HOJE]: 'feito' } });
+  });
+
+  it('id repetido em outra rotina conta como o mesmo item, não como outro', () => {
+    const e = estadoCom([rotina('r1', [item('a', 'A', null, 'h1')]), rotina('r2', [item('a', 'A', null, 'h1')])], {
+      habitos: [habito('h1')],
+    });
+    const dois = marcarItem(marcarItem(e, marca('a', true)), marca('a', true, HOJE, 'r2'));
+    expect(marcarItem(dois, marca('a', false)).registros).toEqual({});
   });
 });
 
@@ -562,6 +647,17 @@ describe('horário da rotina', () => {
       atualFeito: false,
       proximo: null,
       faltam: null,
+      atrasados: 0,
+    });
+  });
+
+  it('seção com hora no dado é ignorada', () => {
+    const itens = [{ ...secao('s', 'S'), hora: '08:00' }, item('a', 'A', '10:00')];
+    expect(horarioDaRotina(itens, [], '09:00')).toEqual({
+      atual: null,
+      atualFeito: false,
+      proximo: itens[1],
+      faltam: 60,
       atrasados: 0,
     });
   });
