@@ -201,7 +201,7 @@ function adicionarRapido(ctx: Contexto): HTMLElement {
       criarTarefaComum(e, { id: ctx.gerarId(), titulo: titulo.value, prazo: ctx.hoje() }, ctx.agora()),
     );
     if (loja.app() !== antes) titulo.value = '';
-    else if (!listaDeTarefas(antes)) aviso('Falta uma lista de tarefas');
+    else if (titulo.value.trim() !== '' && !listaDeTarefas(antes)) aviso('Falta uma lista de tarefas');
     titulo.focus();
   };
   titulo.addEventListener('keydown', (ev) => {

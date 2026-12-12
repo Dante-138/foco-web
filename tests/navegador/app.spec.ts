@@ -613,3 +613,54 @@ test('o Desfazer do Resolvido devolve o problema para a caixa Problemas', async 
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(caixa(page, 'Problemas').getByText('Problema que volta')).toBeVisible();
 });
+
+test('sem lista comum, a tela avisa a causa, mantém o texto e não cria tarefa em lista reservada', async ({ page }) => {
+  const captura = page.getByRole('textbox', { name: 'Capturar' });
+  const rapido = page.getByRole('textbox', { name: 'Nova tarefa para hoje' });
+  const avisoNaTela = page.locator('.aviso');
+  const faltaLista = 'Falta uma lista de tarefas';
+  await captura.fill('Ideia que sobra');
+  await captura.press('Enter');
+  await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(1);
+
+  // Apaga a única lista comum: sobra só a reservada Ideias, que passa a ser a aberta.
+  await page.goto('./#tarefas');
+  await page.locator('.listas-acoes').getByRole('button', { name: 'Excluir', exact: true }).click();
+  await page.getByRole('button', { name: 'Excluir lista', exact: true }).click();
+  await expect(page.locator('.lista-item.ativa .lista-nome')).toHaveText('Ideias');
+  await page.goto('./#hoje');
+
+  // Botão Tarefa da captura: diz a causa e mantém o texto.
+  await captura.fill('Tarefa sem lista');
+  await page.getByRole('button', { name: 'Tarefa', exact: true }).click();
+  await expect(avisoNaTela).toHaveText(faltaLista);
+  await expect(captura).toHaveValue('Tarefa sem lista');
+
+  // A captura de ideia continua valendo e troca o aviso.
+  await captura.press('Enter');
+  await expect(avisoNaTela).toHaveText('Ideia anotada');
+
+  // Adicionar rápido com o campo vazio: a causa não é a lista, então esse aviso não aparece.
+  await rapido.press('Enter');
+  await expect(page.locator('.aviso', { hasText: faltaLista })).toHaveCount(0);
+
+  // Adicionar rápido com texto: diz a causa e mantém o texto.
+  await rapido.fill('Tarefa de hoje sem lista');
+  await rapido.press('Enter');
+  await expect(avisoNaTela).toHaveText(faltaLista);
+  await expect(rapido).toHaveValue('Tarefa de hoje sem lista');
+
+  // Paleta: diz a causa em vez de dizer que criou.
+  await captura.fill('Problema que troca o aviso');
+  await page.getByRole('button', { name: 'Problema', exact: true }).click();
+  await expect(avisoNaTela).toHaveText('Problema anotado');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Buscar ou criar' }).fill('h Tarefa da paleta sem lista');
+  await page.keyboard.press('Enter');
+  await expect(avisoNaTela).toHaveText(faltaLista);
+
+  // Nada caiu nas listas reservadas nem nas tarefas de hoje.
+  await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(2);
+  await expect(caixa(page, 'Problemas').locator('li')).toHaveCount(1);
+  await expect(caixa(page, 'Tarefas de hoje').locator('li')).toHaveCount(0);
+});
