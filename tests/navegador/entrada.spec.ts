@@ -39,6 +39,18 @@ test('o texto compartilhado cai no campo da captura da Hoje, uma linha, com o fo
   await expect(campo(page)).toHaveValue('');
 });
 
+test('a barra de captura recebe o texto de fora uma vez só: ao voltar para a Hoje o campo está vazio', async ({
+  page,
+}) => {
+  await page.goto('./?texto=Revisar%20o%20plano');
+  await expect(campo(page)).toHaveValue('Revisar o plano');
+  await page.locator('.abas a[data-rota="tarefas"]').click();
+  await expect(rotaAberta(page)).toHaveAttribute('data-rota', 'tarefas');
+  await page.locator('.abas a[data-rota="hoje"]').click();
+  await expect(rotaAberta(page)).toHaveAttribute('data-rota', 'hoje');
+  await expect(campo(page)).toHaveValue('');
+});
+
 test('nova=tarefa só leva o foco ao campo vazio e sai do endereço', async ({ page }) => {
   await page.goto('./?nova=tarefa');
   await expect(rotaAberta(page)).toHaveAttribute('data-rota', 'hoje');
