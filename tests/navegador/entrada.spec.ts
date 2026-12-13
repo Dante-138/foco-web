@@ -70,6 +70,23 @@ test('texto de 3000 caracteres entra cortado, com … no fim, dentro do limite, 
   await expect(page.locator('.aviso')).toHaveText('Texto longo: ficou só o começo');
 });
 
+test('cada atalho do manifesto abre a tela certa', async ({ page }) => {
+  await page.goto('./');
+  const atalhos = await page.evaluate(
+    async () => ((await (await fetch('./manifest.webmanifest')).json()) as { shortcuts?: { url: string }[] }).shortcuts,
+  );
+  expect(atalhos).toHaveLength(4);
+  for (const { url } of atalhos ?? []) {
+    await page.goto(url);
+    if (url.includes('?')) {
+      await expect(rotaAberta(page)).toHaveAttribute('data-rota', 'hoje');
+      await expect(campo(page)).toBeFocused();
+    } else {
+      await expect(rotaAberta(page)).toHaveAttribute('data-rota', url.slice(url.indexOf('#') + 1));
+    }
+  }
+});
+
 test('sem internet depois da primeira visita, o texto compartilhado ainda abre a Hoje com o campo preenchido', async ({
   page,
   context,
