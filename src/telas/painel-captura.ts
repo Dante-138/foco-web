@@ -21,6 +21,7 @@ import {
 import type { Tarefa } from '../nucleo/app-foco.ts';
 import { caixaDoPainel } from '../nucleo/painel.ts';
 import { loja } from '../dados/loja.ts';
+import { tomarEntrada } from '../servicos/entrada.ts';
 import { aviso, botao } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
 import { virarTarefaDaIdeia } from './fluxo-acoes.ts';
@@ -34,6 +35,17 @@ const MENSAGEM: Record<Destino, string> = {
   tarefa: 'Tarefa criada',
 };
 
+// Texto que veio de fora (compartilhar ou atalho): preenche o campo uma vez, sem gravar nada. A
+// barra ainda não está na página: o foco vai no fim da montagem.
+function receberDeFora(campo: HTMLInputElement): void {
+  const deFora = tomarEntrada();
+  if (deFora === null) return;
+  campo.value = deFora;
+  queueMicrotask(() => {
+    campo.focus();
+  });
+}
+
 export function barraDeCaptura(ctx: Contexto): HTMLElement {
   const campo = h('input', {
     class: 'entrada captura-campo',
@@ -45,6 +57,7 @@ export function barraDeCaptura(ctx: Contexto): HTMLElement {
       placeholder: 'Ideia, tarefa ou problema',
     },
   });
+  receberDeFora(campo);
   const guardar = (destino: Destino): void => {
     if (campo.value.trim() === '') {
       campo.focus();

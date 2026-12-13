@@ -48,3 +48,15 @@ test('endereço comum não mexe no state guardado nem mostra aviso de login', as
   await expect(page.locator('.aviso')).toHaveCount(0);
   expect(await page.evaluate((c) => sessionStorage.getItem(c), CHAVE_LOGIN)).toBe('abc123');
 });
+
+test('entrada de fora no endereço da volta do login é descartada e o endereço fica como o login deixou', async ({
+  page,
+}) => {
+  await guardarEstado(page, 'abc123');
+  await page.goto('./?texto=nao%20deve%20entrar#state=abc123&access_token=tokenbom&expires_in=3600');
+  await expect(page.locator('.aviso')).toHaveText('Conta conectada');
+  expect(page.url()).toMatch(/\/#ponte$/);
+  await expect(page.locator('.nav-item[aria-current]')).toHaveAttribute('data-rota', 'ponte');
+  await page.goto('./#hoje');
+  await expect(page.getByRole('textbox', { name: 'Capturar' })).toHaveValue('');
+});
