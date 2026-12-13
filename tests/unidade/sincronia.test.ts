@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sanearApp } from '../../src/nucleo/app-foco.ts';
+import { planoApp, sanearApp, type EstadoApp } from '../../src/nucleo/app-foco.ts';
 import {
   ESQUEMA_APP,
   ESQUEMA_WEB,
@@ -77,10 +77,13 @@ describe('pedacos', () => {
     },
   );
 
-  it.each(['rotinas', 'habitos', 'pausas', 'listas', 'tarefas'])('no app, %s é uma coleção', (chave) => {
-    const p = pedacos({ [chave]: [{ id: 'i1' }] }, ESQUEMA_APP);
-    expect([...p.keys()]).toEqual([c('item', chave, 'i1'), c('ordem', chave)]);
-  });
+  it.each(['rotinas', 'habitos', 'pausas', 'listas', 'tarefas', 'gruposDeAlarme', 'alarmes'])(
+    'no app, %s é uma coleção',
+    (chave) => {
+      const p = pedacos({ [chave]: [{ id: 'i1' }] }, ESQUEMA_APP);
+      expect([...p.keys()]).toEqual([c('item', chave, 'i1'), c('ordem', chave)]);
+    },
+  );
 
   it.each(['registros', 'notasHabito'])('no app, %s é um mapa de dias', (chave) => {
     const p = pedacos({ [chave]: { h1: { d1: 1 } } }, ESQUEMA_APP);
@@ -294,6 +297,8 @@ describe('remontar', () => {
       pausas: [],
       listas: [],
       tarefas: estadoApp.tarefas,
+      gruposDeAlarme: [],
+      alarmes: [],
     });
   });
 
@@ -376,6 +381,8 @@ describe('remontar', () => {
 
   it('não cria chave local que o aparelho não tem', () => {
     expect(Object.keys(remontar(new Map(), {}, ESQUEMA_APP)).sort()).toEqual([
+      'alarmes',
+      'gruposDeAlarme',
       'habitos',
       'listas',
       'notasHabito',
@@ -428,6 +435,132 @@ describe('remontar', () => {
       revisoes: {},
       notas: [],
     });
+  });
+});
+
+// Alarmes e grupos do app (formato v12): cada um é um pedaço, e a junção segue a regra de sempre.
+describe('alarmes com grupos na junção', () => {
+  const gerar = () => 'id-novo';
+  const grupo = (id: string, nome: string) => ({ id, nome, ligado: true });
+  const alarme = (id: string, rotulo: string) => ({ id, grupoId: null, rotulo, hora: '06:30', dias: [1], data: null });
+  const estado = (grupos: unknown[], alarmes: unknown[]): EstadoApp =>
+    sanearApp({ listas: [{ id: 'l1' }], gruposDeAlarme: grupos, alarmes }, gerar).estado;
+  const pedacosDe = (e: EstadoApp): Pedacos => pedacos(planoApp(e), ESQUEMA_APP);
+  // O aparelho que partiu de `antes` (com `carimbos`) e gravou `depois` no instante `agora`.
+  const gravou = (antes: EstadoApp, carimbos: Record<string, unknown>, depois: EstadoApp, agora: number): Copia => ({
+    pedacos: pedacosDe(depois),
+    carimbos: carimbar(carimbos, pedacosDe(antes), pedacosDe(depois), agora),
+  });
+  const junta = (a: Copia, b: Copia, local: EstadoApp): EstadoApp =>
+    sanearApp(remontar(mesclar(a, b, ESQUEMA_APP).pedacos, planoApp(local), ESQUEMA_APP), gerar).estado;
+  const ids = (itens: { id: string }[]): string[] => itens.map((i) => i.id);
+
+  const vazio = estado([], []);
+
+  it('o esquema do app guarda as duas coleções depois das cinco de antes, nesta ordem', () => {
+    expect(ESQUEMA_APP.colecoes).toEqual([
+      'rotinas',
+      'habitos',
+      'pausas',
+      'listas',
+      'tarefas',
+      'gruposDeAlarme',
+      'alarmes',
+    ]);
+  });
+
+  it('alarme criado de um lado e outro criado do outro ficam os dois', () => {
+    const a = estado([], [alarme('a1', 'Aula')]);
+    const b = estado([], [alarme('a2', 'Treino')]);
+    const lado1 = gravou(vazio, {}, a, 100);
+    const lado2 = gravou(vazio, {}, b, 200);
+    const juntos = junta(lado1, lado2, a);
+    expect(ids(juntos.alarmes)).toEqual(['a2', 'a1']);
+    expect(juntos.alarmes.map((x) => x.rotulo)).toEqual(['Treino', 'Aula']);
+    expect(ids(junta(lado2, lado1, b).alarmes)).toEqual(['a2', 'a1']);
+  });
+
+  it('grupo criado de um lado e outro do outro ficam os dois, e o alarme segue o grupo dele', () => {
+    const a = estado([grupo('g1', 'Facul')], [{ ...alarme('a1', 'Aula'), grupoId: 'g1' }]);
+    const b = estado([grupo('g2', 'Trabalho')], []);
+    const juntos = junta(gravou(vazio, {}, a, 100), gravou(vazio, {}, b, 200), b);
+    expect(ids(juntos.gruposDeAlarme)).toEqual(['g2', 'g1']);
+    expect(juntos.alarmes.map((x) => x.grupoId)).toEqual(['g1']);
+  });
+
+  it('a exclusão de um lado vence a edição mais antiga do outro', () => {
+    const com = estado([], [alarme('a1', 'Aula')]);
+    const base = gravou(vazio, {}, com, 50);
+    const apagou = gravou(com, base.carimbos, vazio, 100);
+    const editou = gravou(com, base.carimbos, estado([], [alarme('a1', 'Aula nova')]), 80);
+    expect(junta(apagou, editou, vazio).alarmes).toEqual([]);
+    expect(junta(editou, apagou, vazio).alarmes).toEqual([]);
+  });
+
+  it('a edição mais nova vence a exclusão mais antiga', () => {
+    const com = estado([], [alarme('a1', 'Aula')]);
+    const base = gravou(vazio, {}, com, 50);
+    const apagou = gravou(com, base.carimbos, vazio, 80);
+    const editou = gravou(com, base.carimbos, estado([], [alarme('a1', 'Aula nova')]), 100);
+    expect(junta(apagou, editou, vazio).alarmes.map((x) => x.rotulo)).toEqual(['Aula nova']);
+  });
+
+  it('a ordem das listas viaja', () => {
+    const grupos = [grupo('g1', 'A'), grupo('g2', 'B'), grupo('g3', 'C')];
+    const antes = estado(grupos, []);
+    const base = gravou(vazio, {}, antes, 50);
+    const trocou = gravou(antes, base.carimbos, estado([grupos[2], grupos[0], grupos[1]], []), 100);
+    expect(ids(junta(base, trocou, antes).gruposDeAlarme)).toEqual(['g3', 'g1', 'g2']);
+    expect(ids(junta(trocou, base, antes).gruposDeAlarme)).toEqual(['g3', 'g1', 'g2']);
+    const alarmes = [alarme('a1', 'x'), alarme('a2', 'y')];
+    const alarmesAntes = estado([], alarmes);
+    const baseAlarmes = gravou(vazio, {}, alarmesAntes, 50);
+    const inverteu = gravou(alarmesAntes, baseAlarmes.carimbos, estado([], [alarmes[1], alarmes[0]]), 100);
+    expect(ids(junta(baseAlarmes, inverteu, alarmesAntes).alarmes)).toEqual(['a2', 'a1']);
+  });
+
+  it('cópia de um lado antigo, sem os pedaços das coleções novas e sem lápide deles, não apaga os alarmes', () => {
+    const novo = estado([grupo('g1', 'Facul')], [{ ...alarme('a1', 'Aula'), grupoId: 'g1' }]);
+    const local = gravou(vazio, {}, novo, 100);
+    const antigo: Copia = {
+      pedacos: new Map([[c('item', 'tarefas', 't1'), '{"id":"t1","titulo":"A"}']]),
+      carimbos: { [c('item', 'tarefas', 't1')]: 300 },
+    };
+    const caminhos = [
+      c('item', 'gruposDeAlarme', 'g1'),
+      c('ordem', 'gruposDeAlarme'),
+      c('item', 'alarmes', 'a1'),
+      c('ordem', 'alarmes'),
+    ];
+    for (const [x, y] of [
+      [local, antigo],
+      [antigo, local],
+    ] as const) {
+      const juntos = mesclar(x, y, ESQUEMA_APP);
+      for (const caminho of caminhos) {
+        expect(juntos.pedacos.has(caminho)).toBe(true);
+        expect(juntos.carimbos[caminho]).toBe(local.carimbos[caminho]);
+      }
+      const lido = sanearApp(remontar(juntos.pedacos, planoApp(novo), ESQUEMA_APP), gerar).estado;
+      expect(ids(lido.gruposDeAlarme)).toEqual(['g1']);
+      expect(lido.alarmes).toEqual(novo.alarmes);
+      expect(ids(lido.tarefas)).toEqual(['t1']);
+    }
+  });
+
+  it('o lado novo repõe no arquivo o que um lado antigo regravou sem os alarmes', () => {
+    const novo = estado([], [alarme('a1', 'Aula')]);
+    const local = gravou(vazio, {}, novo, 100);
+    const antigoRegravou: Copia = { pedacos: new Map(), carimbos: {} };
+    const juntos = mesclar(local, antigoRegravou, ESQUEMA_APP);
+    expect(juntos.pedacos.get(c('item', 'alarmes', 'a1'))).toBe(local.pedacos.get(c('item', 'alarmes', 'a1')));
+  });
+
+  it('o caminho de coleção nova é válido no app e não é uma preferência', () => {
+    expect(lerCaminho(c('item', 'alarmes', 'a1'), ESQUEMA_APP)).toEqual(['item', 'alarmes', 'a1']);
+    expect(lerCaminho(c('ordem', 'gruposDeAlarme'), ESQUEMA_APP)).toEqual(['ordem', 'gruposDeAlarme']);
+    expect(lerCaminho(c('pref', 'alarmes'), ESQUEMA_APP)).toBeNull();
+    expect(lerCaminho(c('pref', 'gruposDeAlarme'), ESQUEMA_APP)).toBeNull();
   });
 });
 
