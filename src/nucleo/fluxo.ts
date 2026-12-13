@@ -41,7 +41,7 @@ export function listaDeTarefas(app: EstadoApp): Lista | undefined {
 // Corta a linha no limite sem partir palavra. Palavra maior que o limite é cortada no limite:
 // sem espaço, o índice é -1 e slice(0, -1) tira só o caractere a mais do trecho (limite + 1).
 // Se esse corte deixou a primeira metade de um emoji (substituto alto) no fim, tira também ela.
-function cortarEmFimDePalavra(linha: string, limite: number): string {
+export function cortarEmFimDePalavra(linha: string, limite: number): string {
   if (linha.length <= limite) return linha;
   const trecho = linha.slice(0, limite + 1);
   const corte = trecho.slice(0, trecho.search(/\s\S*$/)).trimEnd();

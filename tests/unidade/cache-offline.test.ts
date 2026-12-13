@@ -3,10 +3,45 @@ import {
   arquivosDaPagina,
   ehPaginaDoApp,
   entradasObsoletas,
+  semBusca,
   trocarCopia,
   usaCopiaPrimeiro,
   type Copia,
 } from '../../src/nucleo/cache-offline.ts';
+
+describe('semBusca', () => {
+  test('sem busca devolve o mesmo texto', () => {
+    expect(semBusca('https://exemplo.test/foco/')).toBe('https://exemplo.test/foco/');
+    expect(semBusca('https://exemplo.test/foco/#tarefas')).toBe('https://exemplo.test/foco/#tarefas');
+  });
+
+  test('com busca tira tudo do primeiro ? ao fim, inclusive outro ? dentro da busca', () => {
+    expect(semBusca('https://exemplo.test/foco/?texto=segredo&url=a?b')).toBe('https://exemplo.test/foco/');
+  });
+
+  test('com busca e fragmento, o fragmento fica', () => {
+    expect(semBusca('https://exemplo.test/foco/?texto=segredo#tarefas')).toBe('https://exemplo.test/foco/#tarefas');
+  });
+
+  test('? sozinho no fim sai', () => {
+    expect(semBusca('https://exemplo.test/foco/?')).toBe('https://exemplo.test/foco/');
+    expect(semBusca('https://exemplo.test/foco/?#hoje')).toBe('https://exemplo.test/foco/#hoje');
+  });
+
+  test('? só dentro do fragmento não é busca e fica', () => {
+    expect(semBusca('https://exemplo.test/foco/#tarefas?x=1')).toBe('https://exemplo.test/foco/#tarefas?x=1');
+    expect(semBusca('https://exemplo.test/foco/#?')).toBe('https://exemplo.test/foco/#?');
+  });
+
+  test('texto vazio continua vazio', () => {
+    expect(semBusca('')).toBe('');
+  });
+
+  test('só a busca ou só o fragmento', () => {
+    expect(semBusca('?a=1')).toBe('');
+    expect(semBusca('#?a=1')).toBe('#?a=1');
+  });
+});
 
 describe('arquivosDaPagina', () => {
   test('lê src e href que começam com ./, na ordem do HTML', () => {

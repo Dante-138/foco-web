@@ -29,6 +29,19 @@ export function ehPaginaDoApp(tipo: string | null, arquivos: readonly string[]):
   return tipo !== null && tipo.startsWith('text/html') && arquivos.some((arquivo) => arquivo.startsWith('./assets/'));
 }
 
+/**
+ * O endereço sem a busca: do primeiro `?` até o `#` (ou o fim) sai. Um `?` depois do `#` é do
+ * fragmento e fica. O service worker pede a página ao servidor com este endereço, para o que a
+ * pessoa compartilhou (?texto=) não sair do aparelho. Só texto: o núcleo não tem URL.
+ */
+export function semBusca(endereco: string): string {
+  const inicioDoFragmento = endereco.indexOf('#');
+  const fim = inicioDoFragmento === -1 ? endereco.length : inicioDoFragmento;
+  const inicioDaBusca = endereco.slice(0, fim).indexOf('?');
+  if (inicioDaBusca === -1) return endereco;
+  return endereco.slice(0, inicioDaBusca) + endereco.slice(fim);
+}
+
 /** A cópia guardada vista pela troca, para testar a ordem dos passos no PC, sem navegador. */
 export interface Copia {
   /** Endereços guardados agora. */

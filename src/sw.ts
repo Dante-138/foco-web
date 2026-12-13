@@ -8,12 +8,20 @@
 //
 // - Instalação: baixa o index.html atual e faz a troca.
 // - Navegação: vai à rede revalidando; com resposta 200, responde com ela e faz a troca. Sem
-//   internet, responde com o index.html guardado.
+//   internet, responde com o index.html guardado. O endereço vai à rede sem a busca (?texto=...):
+//   o que a pessoa compartilhou não sai do aparelho, e a página lê a busca do endereço dela.
 // - Ativação: apaga caches de outro nome e assume as páginas.
 // - Arquivos com hash (assets/): cópia primeiro. O resto (manifest, favicon, ícones): rede
 //   primeiro, cópia sem internet. Pedidos a outros sites (Google) passam direto.
 
-import { arquivosDaPagina, ehPaginaDoApp, trocarCopia, usaCopiaPrimeiro, type Copia } from './nucleo/cache-offline.ts';
+import {
+  arquivosDaPagina,
+  ehPaginaDoApp,
+  semBusca,
+  trocarCopia,
+  usaCopiaPrimeiro,
+  type Copia,
+} from './nucleo/cache-offline.ts';
 
 interface EventoEstendido extends Event {
   waitUntil: (trabalho: Promise<unknown>) => void;
@@ -88,8 +96,14 @@ async function ativar(): Promise<void> {
 
 async function navegar(evento: EventoDePedido, pedido: Request): Promise<Response> {
   try {
-    // Revalida: o cache HTTP do navegador não pode devolver um index.html velho.
-    const resposta = await fetch(pedido, { cache: 'no-cache' });
+    // Revalida: o cache HTTP do navegador não pode devolver um index.html velho. Com busca no
+    // endereço (texto compartilhado), o pedido à rede vai sem ela; redirect manual é o modo de um
+    // pedido de navegação (resposta que seguiu redirecionamento não responde uma navegação).
+    const alvo = semBusca(pedido.url);
+    const resposta =
+      alvo === pedido.url
+        ? await fetch(pedido, { cache: 'no-cache' })
+        : await fetch(alvo, { cache: 'no-cache', redirect: 'manual' });
     if (resposta.status === 200) {
       const paraTrocar = resposta.clone();
       evento.waitUntil(naFila(() => trocar(paraTrocar)).catch(() => undefined));
