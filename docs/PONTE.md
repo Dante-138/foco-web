@@ -55,7 +55,8 @@ Conferido no app (`esquema.js` e `mesclar.js`), nas duas pontas:
 - **Site para o app:** no site, "Levar para o app" > Copiar para o app (ou Baixar arquivo); no
   app, Ajustes > Dados > Colar para restaurar.
 - **Backup completo do site:** arquivo `foco-web-backup` com `app` e `web`, cada parte
-  opcional. Importar troca só as partes presentes.
+  opcional. Importar troca só as partes presentes. O arquivo escolhido passa de 20 MiB: o site
+  recusa sem ler e diz o motivo.
 
 Cuidado da v1: é cópia inteira, sem junção. Use um lado de cada vez entre uma transferência e
 outra.

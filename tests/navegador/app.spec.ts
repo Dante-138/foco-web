@@ -259,6 +259,56 @@ test('a ponte importa notas do Keep, conta erros, desfaz e reimporta sem duplica
   await expect(cartoes).toHaveCount(2);
 });
 
+function cartaoBackup(page: Page) {
+  return page.locator('.cartao', { hasText: 'Backup completo do site' });
+}
+
+test('importar backup recusa arquivo acima do teto sem abrir folha e limpa o campo', async ({ page }) => {
+  await page.goto('./#ponte');
+  const campo = page.getByLabel('Arquivo de backup');
+  await campo.setInputFiles({
+    name: 'grande.json',
+    mimeType: 'application/json',
+    buffer: Buffer.alloc(20 * 1024 * 1024 + 1, ' '),
+  });
+  await expect(cartaoBackup(page).locator('.ponte-resultado')).toHaveText(
+    'Arquivo grande demais para um backup do Foco.',
+  );
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await expect(campo).toHaveValue('');
+});
+
+test('importar backup com arquivo vazio diz que o arquivo está vazio', async ({ page }) => {
+  await page.goto('./#ponte');
+  const campo = page.getByLabel('Arquivo de backup');
+  await campo.setInputFiles(arquivoKeep('vazio.json', ''));
+  await expect(cartaoBackup(page).locator('.ponte-resultado')).toHaveText('O arquivo está vazio.');
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await expect(campo).toHaveValue('');
+});
+
+test('importar backup pequeno e válido pergunta, e o mesmo arquivo pergunta de novo depois de cancelar', async ({
+  page,
+}) => {
+  await page.goto('./#ponte');
+  const campo = page.getByLabel('Arquivo de backup');
+  const backup = arquivoKeep(
+    'backup.json',
+    JSON.stringify({
+      formato: 'foco-web-backup',
+      versao: 1,
+      exportadoEm: 1_700_000_000_000,
+      app: { versao: 11, listas: [{ id: 'l1', nome: 'Casa' }], tarefas: [], habitos: [], rotinas: [] },
+    }),
+  );
+  for (const vez of [1, 2]) {
+    await campo.setInputFiles(backup);
+    await expect(folhasAbertas(page).getByText('Trocar os dados do app por este backup?')).toBeVisible();
+    await folhasAbertas(page).getByRole('button', { name: 'Cancelar' }).click();
+    await expect(folhasAbertas(page), `vez ${String(vez)}`).toHaveCount(0);
+  }
+});
+
 test('os dados ficam guardados depois de recarregar', async ({ page }) => {
   await page.goto('./#ponte');
   const backup = JSON.stringify({

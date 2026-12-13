@@ -7,6 +7,8 @@ import { sanearWeb, type EstadoWeb } from './web.ts';
 
 export const FORMATO_BACKUP_SITE = 'foco-web-backup';
 export const VERSAO_BACKUP_SITE = 1;
+// 20 MiB: o backup leva os dados do app e do site, então o teto é maior que o de uma nota do Keep.
+export const LIMITE_BYTES_BACKUP = 20_971_520;
 
 export interface PartesDoBackup {
   app: EstadoApp | null;
@@ -24,7 +26,8 @@ export function gerarBackupSite(partes: PartesDoBackup, agora: number): string {
   return JSON.stringify(saida, null, 2);
 }
 
-export type MotivoBackupSite = 'vazio' | 'ilegivel' | 'nao-e-backup' | 'versao-mais-nova';
+export type MotivoBackupSite =
+  'vazio' | 'ilegivel' | 'nao-e-backup' | 'versao-mais-nova' | 'grande-demais' | 'sem-leitura' | 'arquivo-vazio';
 export type ResultadoBackupSite = ({ ok: true } & PartesDoBackup) | { ok: false; motivo: MotivoBackupSite };
 
 const ehObjeto = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -65,9 +68,28 @@ export function lerBackupSite(entrada: string, gerarId: () => string): Resultado
   return { ok: true, app, web };
 }
 
+export type ArquivoBackupLido = { ok: true; conteudo: string } | { ok: false; motivo: MotivoBackupSite };
+
+// Lê o arquivo escolhido na tela. Acima do teto não chama `ler`; leitura que falha não lança
+// e vazio é dito como vazio (o "Nada foi colado." é do caminho de colar).
+export async function lerArquivoBackup(tamanho: number, ler: () => Promise<string>): Promise<ArquivoBackupLido> {
+  if (tamanho > LIMITE_BYTES_BACKUP) return { ok: false, motivo: 'grande-demais' };
+  let conteudo: string;
+  try {
+    conteudo = await ler();
+  } catch {
+    return { ok: false, motivo: 'sem-leitura' };
+  }
+  if (!conteudo.trim()) return { ok: false, motivo: 'arquivo-vazio' };
+  return { ok: true, conteudo };
+}
+
 export const MENSAGEM_MOTIVO: Record<MotivoBackupSite, string> = {
   vazio: 'Nada foi colado.',
   ilegivel: 'O texto não é um JSON válido.',
   'nao-e-backup': 'Esse texto não é um backup do Foco.',
   'versao-mais-nova': 'Esse backup veio de uma versão mais nova. Atualize o app ou o site antes.',
+  'grande-demais': 'Arquivo grande demais para um backup do Foco.',
+  'sem-leitura': 'Não consegui ler o arquivo.',
+  'arquivo-vazio': 'O arquivo está vazio.',
 };

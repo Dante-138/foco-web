@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { VERSAO_APP, estadoAppVazio, sanearApp } from '../../src/nucleo/app-foco.ts';
 import {
   FORMATO_BACKUP_SITE,
+  LIMITE_BYTES_BACKUP,
   MENSAGEM_MOTIVO,
   VERSAO_BACKUP_SITE,
   gerarBackupSite,
+  lerArquivoBackup,
   lerBackupSite,
 } from '../../src/nucleo/backup-site.ts';
 import { estadoWebVazio, sanearWeb } from '../../src/nucleo/web.ts';
@@ -122,6 +124,39 @@ describe('lerBackupSite', () => {
       ilegivel: 'O texto não é um JSON válido.',
       'nao-e-backup': 'Esse texto não é um backup do Foco.',
       'versao-mais-nova': 'Esse backup veio de uma versão mais nova. Atualize o app ou o site antes.',
+      'grande-demais': 'Arquivo grande demais para um backup do Foco.',
+      'sem-leitura': 'Não consegui ler o arquivo.',
+      'arquivo-vazio': 'O arquivo está vazio.',
+    });
+  });
+});
+
+describe('lerArquivoBackup', () => {
+  it('o teto é de 20 MiB', () => {
+    expect(LIMITE_BYTES_BACKUP).toBe(20 * 1024 * 1024);
+  });
+
+  it('tamanho igual ao teto lê o arquivo', async () => {
+    const ler = vi.fn(() => Promise.resolve('{"a":1}'));
+    expect(await lerArquivoBackup(LIMITE_BYTES_BACKUP, ler)).toEqual({ ok: true, conteudo: '{"a":1}' });
+    expect(ler).toHaveBeenCalledTimes(1);
+  });
+
+  it('um byte acima do teto não chama o leitor', async () => {
+    const ler = vi.fn(() => Promise.resolve('{"a":1}'));
+    expect(await lerArquivoBackup(LIMITE_BYTES_BACKUP + 1, ler)).toEqual({ ok: false, motivo: 'grande-demais' });
+    expect(ler).not.toHaveBeenCalled();
+  });
+
+  it('leitura que rejeita vira "sem-leitura" sem lançar', async () => {
+    const ler = (): Promise<string> => Promise.reject(new Error('falhou'));
+    expect(await lerArquivoBackup(10, ler)).toEqual({ ok: false, motivo: 'sem-leitura' });
+  });
+
+  it.each(['', '   ', '\n\t '])('conteúdo vazio ou só de espaços (%j) vira "arquivo-vazio"', async (conteudo) => {
+    expect(await lerArquivoBackup(conteudo.length, () => Promise.resolve(conteudo))).toEqual({
+      ok: false,
+      motivo: 'arquivo-vazio',
     });
   });
 });
