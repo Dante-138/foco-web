@@ -48,6 +48,32 @@ Conferido no app (`esquema.js` e `mesclar.js`), nas duas pontas:
 3. A junção de duas cópias que criaram `ideias` cada uma do seu lado dá uma lista só, com as
    tarefas das duas: a lista é um pedaço por id e cada tarefa é outro pedaço, por id.
 
+## Entrada de fora
+
+O site instalado aparece na folha de compartilhar do sistema (`share_target` do manifesto) e tem
+atalhos no ícone (`shortcuts`). Os dois abrem o site por um endereço com estes parâmetros, e o
+app usa os mesmos nomes:
+
+| Parâmetro | O que é                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `nova`    | `tarefa`, `ideia` ou `problema`: só leva o foco à barra de captura (ela já tem os três botões) |
+| `titulo`  | título do que foi compartilhado                                                                |
+| `texto`   | texto do que foi compartilhado                                                                 |
+| `url`     | endereço do que foi compartilhado                                                              |
+
+No site (`src/nucleo/entrada.ts`):
+
+- Os três textos viram uma linha só no campo da barra de captura da tela Hoje, com o foco nele:
+  título, texto e endereço, sem repetir o que já está dito. Acima do limite das notas (2000
+  caracteres), o texto é cortado em fim de palavra, termina em `…` e um aviso diz que ficou só o
+  começo.
+- Nada é gravado até a pessoa escolher Ideia, Tarefa ou Problema (ou Enter, que grava como ideia).
+- Os parâmetros saem do endereço na carga da página, valendo ou não, e a tela que abre é a Hoje
+  quando a entrada vale. Outros parâmetros do endereço ficam. A volta do login do Google tem
+  prioridade: a entrada que vier junto é descartada.
+- Atalhos do ícone: Capturar (`./?nova=ideia`), Tarefas (`./#tarefas`), Hábitos (`./#habitos`)
+  e Notas (`./#notas`).
+
 ## v1: backup em texto (funciona hoje)
 
 - **App para o site:** no app, Ajustes > Dados > Copiar dados; no site, "Ponte com o app" > Trazer
