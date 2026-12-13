@@ -203,10 +203,15 @@ function desenharCorpo(ed: Editor): void {
   );
 }
 
+// O id da nota (o do Keep tem espaço e dois-pontos) não serve de atributo `id`: a lista de
+// sugestões leva um número de série do módulo.
+let serieListaEtiquetas = 0;
+
 function desenharEtiquetas(ed: Editor): void {
   const nota = ed.acesso.obter();
   if (nota === undefined) return;
-  const idLista = `nota-etiquetas-${nota.id}`;
+  serieListaEtiquetas += 1;
+  const idLista = `nota-etiquetas-${String(serieListaEtiquetas)}`;
   const campo = entrada('', { placeholder: 'Adicionar etiqueta' });
   campo.classList.add('nota-etiqueta-campo');
   campo.setAttribute('list', idLista);

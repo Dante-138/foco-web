@@ -309,6 +309,31 @@ test('importar backup pequeno e válido pergunta, e o mesmo arquivo pergunta de 
   }
 });
 
+test('a lista de sugestões de etiqueta tem id válido numa nota importada do Keep', async ({ page }) => {
+  await page.goto('./#ponte');
+  await page.getByLabel('Arquivos do Google Keep').setInputFiles(
+    arquivoKeep(
+      'Minha nota.json',
+      JSON.stringify({
+        title: 'Nota de demonstração',
+        textContent: 'texto',
+        createdTimestampUsec: 1_700_000_000_000_000,
+      }),
+    ),
+  );
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(page.locator('.cartao', { hasText: 'Importar do Google Keep' }).locator('.ponte-resultado')).toHaveText(
+    'Importado: 1 novas, 0 atualizadas, 0 ignoradas.',
+  );
+  await page.goto('./#notas');
+  await page.getByLabel('Nota de demonstração').click();
+  const campo = folhasAbertas(page).getByLabel('Nova etiqueta');
+  await expect(campo).toBeVisible();
+  const lista = await campo.getAttribute('list');
+  expect(lista).toMatch(/^[A-Za-z0-9_-]+$/);
+  await expect(folhasAbertas(page).locator(`datalist[id="${lista ?? ''}"]`)).toHaveCount(1);
+});
+
 test('os dados ficam guardados depois de recarregar', async ({ page }) => {
   await page.goto('./#ponte');
   const backup = JSON.stringify({
