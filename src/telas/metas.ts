@@ -231,9 +231,7 @@ class TelaMetas {
     const metas = metasDoPeriodo(loja.web(), horizonte, this.periodos[horizonte]);
     trocar(
       lista,
-      metas.length === 0
-        ? vazio('Nenhuma meta neste período.')
-        : h('ul', { class: 'lista' }, ...metas.map((m) => linhaDaMeta(m))),
+      metas.length === 0 ? vazio('Nenhuma meta') : h('ul', { class: 'lista' }, ...metas.map((m) => linhaDaMeta(m))),
     );
   }
 
@@ -320,7 +318,7 @@ class TelaMetas {
   montar(): () => void {
     trocar(
       this.raiz,
-      cabecalhoTela('Metas', 'Do ano à semana: o que importa em cada horizonte.'),
+      cabecalhoTela('Metas'),
       h('div', { class: 'metas-grade' }, ...HORIZONTES.map((hz) => this.montarColuna(hz))),
       this.slotRevisao,
     );

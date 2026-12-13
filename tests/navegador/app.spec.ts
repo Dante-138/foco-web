@@ -28,6 +28,12 @@ test('abre na tela Hoje com a data do dia na lateral', async ({ page }) => {
   await expect(page.locator('.nav-item[aria-current]')).toHaveAttribute('data-rota', 'hoje');
 });
 
+test('na tela Hoje vazia, um ponto médio separa o texto do atalho', async ({ page }) => {
+  const tela = page.locator('.tela');
+  await expect(tela).toContainText('Nada na agenda · Abrir agenda');
+  await expect(tela).toContainText('Sem metas · Definir metas');
+});
+
 test('mostra a versão e o commit do build', async ({ page }) => {
   await expect(page.locator('.lateral-versao')).toHaveText(/^v\d+\.\d+\.\d+ · ([0-9a-f]{7}|local)$/);
 });
@@ -500,7 +506,7 @@ function caixa(page: Page, titulo: string) {
 test('a captura anota ideia e problema em listas do app, que aparecem na tela Tarefas', async ({ page }) => {
   const campo = page.getByRole('textbox', { name: 'Capturar' });
   await expect(campo).toHaveAttribute('maxlength', '2000');
-  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia');
 
   await campo.fill('Painel de ideias');
   await campo.press('Enter');
@@ -540,7 +546,7 @@ test('Virar tarefa tira a ideia da caixa e põe a tarefa na lista comum', async 
   await campo.press('Enter');
   const linha = caixa(page, 'Ideias').locator('li', { hasText: 'Revisar o plano da semana' });
   await linha.getByRole('button', { name: 'Virar tarefa' }).click();
-  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia');
 
   await page.goto('./#tarefas');
   await expect(page.locator('.lista-item.ativa .lista-nome')).not.toHaveText('Ideias');
@@ -552,14 +558,14 @@ test('Arquivar e Resolvido fecham a linha e o Desfazer devolve', async ({ page }
   await campo.fill('Ideia para arquivar');
   await campo.press('Enter');
   await caixa(page, 'Ideias').getByRole('button', { name: 'Arquivar' }).click();
-  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia');
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(caixa(page, 'Ideias').getByText('Ideia para arquivar')).toBeVisible();
 
   await campo.fill('Problema para resolver');
   await page.getByRole('button', { name: 'Problema', exact: true }).click();
   await caixa(page, 'Problemas').getByRole('button', { name: 'Resolvido' }).click();
-  await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema em aberto');
+  await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema');
 });
 
 async function abrirListaIdeias(page: Page): Promise<void> {
@@ -600,7 +606,7 @@ test('o Desfazer do Virar tarefa devolve a ideia para a caixa Ideias', async ({ 
   await campo.fill('Ideia que vira tarefa e volta');
   await campo.press('Enter');
   await caixa(page, 'Ideias').getByRole('button', { name: 'Virar tarefa' }).click();
-  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia na caixa');
+  await expect(caixa(page, 'Ideias')).toContainText('Nenhuma ideia');
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(caixa(page, 'Ideias').getByText('Ideia que vira tarefa e volta')).toBeVisible();
 });
@@ -610,7 +616,7 @@ test('o Desfazer do Resolvido devolve o problema para a caixa Problemas', async 
   await campo.fill('Problema que volta');
   await page.getByRole('button', { name: 'Problema', exact: true }).click();
   await caixa(page, 'Problemas').getByRole('button', { name: 'Resolvido' }).click();
-  await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema em aberto');
+  await expect(caixa(page, 'Problemas')).toContainText('Nenhum problema');
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(caixa(page, 'Problemas').getByText('Problema que volta')).toBeVisible();
 });
@@ -959,4 +965,65 @@ test('Pôr na rotina cheia avisa o limite por cima da folha, sem Desfazer, e nad
   await expect(page.locator('.aviso').getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
   await esperarSalvo(page, (e) => e.rotinas.length === 1);
   expect((await salvo(page)).rotinas[0]?.itens).toHaveLength(500);
+});
+
+// Menos texto: o estado vazio é só o título (e o botão ou link que já existia), o cabeçalho fixo
+// não tem subtítulo e o aviso que some tem poucas palavras e nenhum ponto.
+
+const ESTADOS_VAZIOS = [
+  ['habitos', ['Nenhum hábito Novo hábito']],
+  ['rotinas', ['Nenhuma rotina', 'Nenhuma rotina aberta Nova rotina']],
+  ['tarefas', ['Nenhuma tarefa']],
+  ['notas', ['Nenhuma nota']],
+] as const;
+
+for (const [rota, esperado] of ESTADOS_VAZIOS) {
+  test(`com tudo vazio, ${rota} mostra só o título no estado vazio`, async ({ page }) => {
+    await page.goto(`./#${rota}`);
+    await expect(page.locator('.tela h1').first()).toBeVisible();
+    await expect(page.locator('.tela .vazio')).toHaveText([...esperado], { useInnerText: true });
+  });
+}
+
+const SEM_SUBTITULO = [
+  ['agenda', 'Agenda'],
+  ['diario', 'Diário'],
+  ['foco', 'Foco e alarmes'],
+  ['metas', 'Metas'],
+  ['ponte', 'Ponte com o app'],
+  ['rotinas', 'Rotinas'],
+  ['tarefas', 'Tarefas'],
+  ['visao', 'Visão'],
+] as const;
+
+for (const [rota, titulo] of SEM_SUBTITULO) {
+  test(`${titulo} não tem subtítulo no cabeçalho`, async ({ page }) => {
+    await page.goto(`./#${rota}`);
+    await expect(page.locator('.tela-cabecalho h1')).toHaveText(titulo);
+    await expect(page.locator('.tela-cabecalho .tela-subtitulo')).toHaveCount(0);
+  });
+}
+
+test('Hábitos continua com o subtítulo calculado', async ({ page }) => {
+  await page.goto('./#habitos');
+  await expect(page.locator('.tela-cabecalho h1')).toHaveText('Hábitos');
+  await expect(page.locator('.tela-cabecalho .tela-subtitulo')).toHaveText('sexta-feira, 11 de dezembro');
+});
+
+test('arquivar um hábito avisa só "Hábito arquivado", sem ponto, e oferece Desfazer', async ({ page }) => {
+  await trazerDoApp(page, { listas: LISTAS, habitos: [HABITO], rotinas: [] }, './#habitos');
+  await abrirHabito(page);
+  await semAviso(page);
+  await folhasAbertas(page).getByRole('button', { name: 'Arquivar', exact: true }).click();
+  await expect(page.locator('.aviso span')).toHaveText('Hábito arquivado');
+  await expect(page.locator('.aviso').getByRole('button', { name: 'Desfazer' })).toBeVisible();
+});
+
+test('a ponte cita o caminho atual dos Ajustes do app', async ({ page }) => {
+  await page.goto('./#ponte');
+  const tela = page.locator('.tela');
+  await expect(tela).toContainText('No app: Ajustes > Dados > Copiar dados. Cole aqui.');
+  await expect(tela).toContainText('No app: Ajustes > Dados > Colar para restaurar.');
+  await expect(tela).not.toContainText('Ajustes > Backup');
+  await expect(tela).not.toContainText('Ajustes > Restaurar');
 });

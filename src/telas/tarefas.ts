@@ -321,9 +321,7 @@ function desenharCorpo(alvo: HTMLElement, est: Estado, ctx: Contexto, refazer: (
   trocar(
     alvo,
     h('h2', { class: 'tarefas-lista-titulo' }, titulo),
-    abertas.length === 0 && feitas.length === 0
-      ? vazio(buscando ? 'Nenhuma tarefa encontrada.' : 'Nada por aqui. Adicione a primeira tarefa acima.')
-      : null,
+    abertas.length === 0 && feitas.length === 0 ? vazio(buscando ? 'Nada encontrado' : 'Nenhuma tarefa') : null,
     ...grupos.map((g) =>
       h(
         'section',
@@ -666,7 +664,7 @@ export const montar: MontarTela = (raiz, ctx) => {
   }
   trocar(
     raiz,
-    cabecalhoTela('Tarefas', 'Suas listas, com datas, repetição e subtarefas.', ferramentas(est, redesenharCorpo)),
+    cabecalhoTela('Tarefas', undefined, ferramentas(est, redesenharCorpo)),
     h('div', { class: 'tarefas-grade' }, colunaListas, h('div', { class: 'tarefas-principal' }, form, corpo)),
   );
   refazer();

@@ -241,7 +241,7 @@ function grade(amb: Ambiente, app: EstadoApp): HTMLElement {
   const habitos = habitosVisiveis(app, amb.mostrarArquivados);
   if (habitos.length === 0) {
     return vazio(
-      'Nenhum hábito ainda. Crie o primeiro e marque os dias na grade.',
+      'Nenhum hábito',
       botao(
         'Novo hábito',
         () => {
@@ -424,7 +424,7 @@ function formulario(amb: Ambiente, id: string | null, valores: CamposHabito, fec
     campo('Tipo', tipo),
     numerico,
     grupo('Dias da semana', seletorDeDias(valores)),
-    campo('Lembrete', lembrete, 'Opcional. O aviso toca no app do celular.'),
+    campo('Lembrete', lembrete, 'O aviso toca no app do celular.'),
     h(
       'div',
       { class: 'linha-acoes' },
@@ -437,10 +437,10 @@ function acoesDoHabito(habito: Habito, fechar: () => void): HTMLElement {
   const alternarArquivo = (): void => {
     if (habito.arquivado) {
       loja.mudarApp((e) => desarquivarHabito(e, habito.id));
-      aviso('Hábito desarquivado.');
+      aviso('Hábito desarquivado');
     } else {
       loja.mudarApp((e) => arquivarHabito(e, habito.id));
-      aviso('Hábito arquivado.', () => {
+      aviso('Hábito arquivado', () => {
         loja.mudarApp((e) => desarquivarHabito(e, habito.id));
       });
     }
@@ -449,7 +449,7 @@ function acoesDoHabito(habito: Habito, fechar: () => void): HTMLElement {
   const excluir = (): void => {
     confirmar(`Excluir "${habito.nome}"? Os registros e as notas dele também são apagados.`, 'Excluir', () => {
       loja.mudarApp((e) => excluirHabito(e, habito.id));
-      aviso('Hábito excluído.');
+      aviso('Hábito excluído');
       fechar();
     });
   };
@@ -556,7 +556,7 @@ function listaDeNotas(app: EstadoApp, id: string, escolher: (dia: DataIso) => vo
   const notas = Object.entries(app.notasHabito[id] ?? {})
     .sort(([a], [b]) => b.localeCompare(a))
     .slice(0, 8);
-  if (notas.length === 0) return h('p', { class: 'secundario' }, 'Nenhuma nota ainda.');
+  if (notas.length === 0) return h('p', { class: 'secundario' }, 'Nenhuma nota');
   return h(
     'ul',
     { class: 'lista hab-notas' },
@@ -610,7 +610,7 @@ function painelDoHabito(amb: Ambiente, id: string): HTMLElement {
   }
   const salvarNota = (): void => {
     loja.mudarApp((e) => definirNota(e, id, selecionado, notaCampo.value));
-    aviso('Nota salva.');
+    aviso('Nota salva');
   };
   const painel = h(
     'div',
@@ -618,7 +618,6 @@ function painelDoHabito(amb: Ambiente, id: string): HTMLElement {
     resumo,
     h('h3', { class: 'hab-subtitulo' }, 'Últimas 16 semanas'),
     mapa,
-    h('p', { class: 'secundario' }, 'Toque num dia para marcar ou escrever a nota dele.'),
     rotuloDia,
     marca,
     campo('Nota do dia', notaCampo),

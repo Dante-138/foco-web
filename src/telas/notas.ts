@@ -552,10 +552,8 @@ interface Filtro {
 }
 
 function mensagemVazia(filtro: Filtro): string {
-  if (filtro.consulta.trim() !== '' || filtro.etiqueta !== null) return 'Nenhuma nota encontrada.';
-  return filtro.arquivadas
-    ? 'Nenhuma nota arquivada.'
-    : 'Suas notas aparecem aqui. Use "Criar uma nota…" para começar.';
+  if (filtro.consulta.trim() !== '' || filtro.etiqueta !== null) return 'Nada encontrado';
+  return filtro.arquivadas ? 'Nenhuma nota arquivada' : 'Nenhuma nota';
 }
 
 function desenharMural(destino: HTMLElement, ctx: Contexto, filtro: Filtro): void {

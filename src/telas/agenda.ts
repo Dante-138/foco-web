@@ -352,7 +352,7 @@ function excluirComDesfazer(evento: Evento, fechar: () => void): void {
     fechar();
     loja.mudarWeb((w) => excluirEvento(w, evento.id));
     const { id, ...dados } = evento;
-    aviso('Evento excluído.', () => {
+    aviso('Evento excluído', () => {
       loja.mudarWeb((w) => criarEvento(w, dados, id));
     });
   });
@@ -390,9 +390,7 @@ function abrirFolhaEvento(existente: Evento | null, dataInicial: DataIso, gerarI
       ),
     );
     if (existente && existente.repete !== 'nao') {
-      corpo.appendChild(
-        h('p', { class: 'secundario' }, 'Este evento se repete: a edição vale para todas as repetições.'),
-      );
+      corpo.appendChild(h('p', { class: 'secundario' }, 'A edição vale para todas as repetições.'));
     }
   });
 }
@@ -469,7 +467,7 @@ export const montar: MontarTela = (raiz, ctx) => {
     raiz,
     cabecalhoTela(
       'Agenda',
-      'Eventos, tarefas com prazo e itens de rotina com hora.',
+      undefined,
       botao(
         'Novo evento',
         () => {

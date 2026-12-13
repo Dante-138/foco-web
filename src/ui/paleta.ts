@@ -26,7 +26,7 @@ function executar(r: Resultado, ctx: Contexto): void {
       agora: ctx.agora(),
     };
     loja.mudarWeb((w) => ({ ...w, notas: criarNota(w.notas, dados) }));
-    aviso('Nota criada.');
+    aviso('Nota criada');
     return;
   }
   const prazo = r.tipo === 'tarefa-hoje' ? ctx.hoje() : null;
@@ -36,7 +36,7 @@ function executar(r: Resultado, ctx: Contexto): void {
     aviso('Falta uma lista de tarefas');
     return;
   }
-  aviso(prazo ? 'Tarefa criada para hoje.' : 'Tarefa criada.');
+  aviso(prazo ? 'Tarefa para hoje' : 'Tarefa criada');
 }
 
 export function abrirPaleta(ctx: Contexto, destinos: readonly Destino[]): void {

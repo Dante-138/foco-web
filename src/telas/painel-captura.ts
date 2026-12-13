@@ -42,7 +42,7 @@ export function barraDeCaptura(ctx: Contexto): HTMLElement {
       autocomplete: 'off',
       maxlength: LIMITE_NOTAS,
       'aria-label': 'Capturar',
-      placeholder: 'Anote uma ideia, tarefa ou problema e aperte Enter',
+      placeholder: 'Ideia, tarefa ou problema',
     },
   });
   const guardar = (destino: Destino): void => {
@@ -127,7 +127,7 @@ function linhaDaCaixa(tarefa: Tarefa, ctx: Contexto): HTMLElement {
 export function desenharCaixa(zona: HTMLElement, ctx: Contexto, lista: ListaReservada): void {
   const tarefas = abertasDaLista(loja.app(), lista).slice(0, LINHAS_POR_CAIXA);
   if (tarefas.length === 0) {
-    const texto = lista === LISTA_PROBLEMAS ? 'Nenhum problema em aberto.' : 'Nenhuma ideia na caixa. Anote acima.';
+    const texto = lista === LISTA_PROBLEMAS ? 'Nenhum problema' : 'Nenhuma ideia';
     trocar(zona, h('p', { class: 'secundario' }, texto));
     return;
   }

@@ -53,7 +53,7 @@ async function copiar(texto: string, sucesso: string): Promise<void> {
 }
 
 function cartaoTrazer(ctx: Contexto): HTMLElement {
-  const campo = areaTexto('', { linhas: 6, placeholder: 'Cole aqui o backup copiado no app', id: 'backup-app' });
+  const campo = areaTexto('', { linhas: 6, placeholder: 'Cole o backup aqui', id: 'backup-app' });
   const resultado = h('p', { class: 'ponte-resultado', attrs: { 'aria-live': 'polite' } }, mensagens.trazer);
   const importar = (): void => {
     const lido = lerBackupApp(campo.value, ctx.gerarId);
@@ -70,14 +70,14 @@ function cartaoTrazer(ctx: Contexto): HTMLElement {
         : 'Importado.';
       campo.value = '';
       loja.substituirApp(lido.estado);
-      aviso('Dados do app trazidos para o site.', () => {
+      aviso('Dados trazidos', () => {
         loja.substituirApp(anterior);
       });
     });
   };
   return cartao(
     'Trazer do app',
-    h('p', { class: 'secundario' }, 'No app: Ajustes > Backup > Copiar. Depois cole aqui.'),
+    h('p', { class: 'secundario' }, 'No app: Ajustes > Dados > Copiar dados. Cole aqui.'),
     h('label', { class: 'campo' }, h('span', { class: 'campo-rotulo' }, 'Backup do app'), campo),
     h('div', { class: 'linha-acoes' }, botao('Trazer', importar, { variante: 'primario' })),
     resultado,
@@ -88,7 +88,7 @@ function cartaoLevar(): HTMLElement {
   const texto = (): string => gerarBackupApp(loja.app());
   return cartao(
     'Levar para o app',
-    h('p', { class: 'secundario' }, 'Copie e, no app, abra Ajustes > Restaurar e cole. Vai o que está no site agora.'),
+    h('p', { class: 'secundario' }, 'No app: Ajustes > Dados > Colar para restaurar.'),
     h('p', { class: 'ponte-resumo' }, textoResumo(loja.app())),
     h(
       'div',
@@ -99,7 +99,7 @@ function cartaoLevar(): HTMLElement {
       botao(
         'Copiar para o app',
         () => {
-          void copiar(texto(), 'Copiado. Agora cole no app, em Ajustes > Restaurar.');
+          void copiar(texto(), 'Copiado');
         },
         { variante: 'primario' },
       ),
@@ -121,7 +121,7 @@ function aplicarBackupSite(conteudo: string, ctx: Contexto, saida: HTMLElement):
     saida.textContent = mensagens.backup;
     if (lido.app) loja.substituirApp(lido.app);
     if (lido.web) loja.substituirWeb(lido.web);
-    aviso('Backup aplicado.', () => {
+    aviso('Backup aplicado', () => {
       loja.substituirApp(antes.app);
       loja.substituirWeb(antes.web);
     });
@@ -144,7 +144,7 @@ function cartaoBackup(ctx: Contexto): HTMLElement {
   });
   return cartao(
     'Backup completo do site',
-    h('p', { class: 'secundario' }, 'Tudo: dados do app e do site (notas, agenda, diário, metas, alarmes, visão).'),
+    h('p', { class: 'secundario' }, 'Tudo: dados do app e do site.'),
     h(
       'div',
       { class: 'linha-acoes ponte-esquerda' },
@@ -172,7 +172,7 @@ function aplicarKeep(arquivos: ArquivoKeep[], ctx: Contexto, saida: HTMLElement)
     saida.textContent = mensagens.keep;
     loja.mudarWeb((e) => ({ ...e, notas: feito.notas }));
     // Desfazer repõe só as notas: o que mudou no resto do site nos segundos do aviso fica.
-    aviso('Notas do Keep importadas.', () => {
+    aviso('Notas importadas', () => {
       loja.mudarWeb((e) => ({ ...e, notas: antes }));
     });
   });
@@ -200,11 +200,7 @@ function cartaoKeep(ctx: Contexto): HTMLElement {
   });
   return cartao(
     'Importar do Google Keep',
-    h(
-      'p',
-      { class: 'secundario' },
-      'Em takeout.google.com, marque só o Keep e baixe. Extraia o .zip e escolha todos os arquivos .json da pasta Keep. Importar de novo atualiza as notas importadas e mantém as que você editou aqui. Arquivo ilegível ou acima de 1 MB conta como erro.',
-    ),
+    h('p', { class: 'secundario' }, 'Do Takeout do Google: os .json da pasta Keep.'),
     h(
       'div',
       { class: 'linha-acoes ponte-esquerda' },
@@ -251,7 +247,7 @@ function acoesSincronia(redesenhar: () => void): HTMLElement {
 function cartaoSincronia(redesenhar: () => void): HTMLElement {
   return cartao(
     'Sincronia pelo Google Drive',
-    h('p', { class: 'secundario' }, 'Os dados ficam numa pasta oculta do seu Drive, que só o Foco enxerga.'),
+    h('p', { class: 'secundario' }, 'Numa pasta do seu Drive que só o Foco vê.'),
     h('p', { class: 'ponte-resultado', attrs: { 'aria-live': 'polite' } }, textoSincronia()),
     acoesSincronia(redesenhar),
   );
@@ -261,7 +257,7 @@ function cartaoSituacao(): HTMLElement {
   const armazenamento = h('p', { class: 'secundario' }, 'Conferindo o armazenamento…');
   void armazenamentoPersistente().then((ok) => {
     armazenamento.textContent = ok
-      ? 'Dados guardados neste navegador (IndexedDB). Exporte um backup de vez em quando.'
+      ? 'Dados guardados só neste navegador.'
       : 'Este navegador não guarda dados: tudo some ao fechar. Exporte um backup antes.';
   });
   const web = loja.web();
@@ -292,7 +288,7 @@ export const montar: MontarTela = (raiz, ctx) => {
       cartaoSituacao(),
     );
   };
-  trocar(raiz, cabecalhoTela('Ponte com o app', 'O site e o app Foco conversam por aqui.'), corpo);
+  trocar(raiz, cabecalhoTela('Ponte com o app'), corpo);
   desenhar();
   const sairLoja = loja.assinar(() => {
     const ativo = document.activeElement;
