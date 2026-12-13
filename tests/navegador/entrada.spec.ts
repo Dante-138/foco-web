@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // Entrada de fora: o que a folha de compartilhar e os atalhos do ícone do site instalado abrem é
@@ -116,5 +116,47 @@ test('sem internet depois da primeira visita, o texto compartilhado ainda abre a
     await expect(campo(page)).toHaveValue('Revisar o plano');
   } finally {
     await context.setOffline(false);
+  }
+});
+
+test('com o service worker ativo, o texto compartilhado não vai ao servidor nem no endereço nem no referer', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./');
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state ?? 'sem worker'),
+    )
+    .toBe('activated');
+
+  // Todo pedido que vai à rede: os do service worker e os da página que ele não respondeu.
+  const daRede = new Set<Request>();
+  const doWorker = new Set<Request>();
+  context.on('request', (pedido) => {
+    if (pedido.serviceWorker() === null) return;
+    doWorker.add(pedido);
+    daRede.add(pedido);
+  });
+  context.on('response', (resposta) => {
+    if (!resposta.fromServiceWorker()) daRede.add(resposta.request());
+  });
+
+  const busca = new URLSearchParams({ titulo: 'Artigo', texto: 'ler segredo-de-teste hoje', url: URL_A });
+  await page.goto(`./?${busca.toString()}`);
+  await expect(campo(page)).toHaveValue(`Artigo ler segredo-de-teste hoje ${URL_A}`);
+
+  const pagina = new URL('./', page.url()).href;
+  // O pedido da página ao servidor feito pelo worker foi visto (senão o teste passaria de mãos vazias).
+  const daPagina = (pedido: Request): boolean => {
+    const alvo = new URL(pedido.url());
+    return `${alvo.origin}${alvo.pathname}` === pagina;
+  };
+  await expect.poll(() => [...doWorker].some(daPagina)).toBe(true);
+  expect(daRede.size).toBeGreaterThan(0);
+  for (const pedido of daRede) {
+    const referer = (await pedido.allHeaders())['referer'] ?? '';
+    expect(pedido.url(), 'endereço do pedido').not.toMatch(/segredo-de-teste|texto=/);
+    expect(referer, `referer do pedido a ${pedido.url()}`).not.toContain('segredo-de-teste');
   }
 });

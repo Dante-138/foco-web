@@ -2,6 +2,9 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
+    <!-- Só a origem como referência: o endereço da página pode trazer o texto compartilhado (?texto=)
+         até a página limpá-lo, e os pedidos do começo (fonte, ícones) não podem levá-lo no Referer. -->
+    <meta name="referrer" content="strict-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b0c0f" />
     <title>Foco</title>
