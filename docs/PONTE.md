@@ -20,6 +20,10 @@ Regras:
 - O app nunca lê nem escreve os dados que são só do site.
 - Versão do app maior que a do site: o site recusa o backup ("versão mais nova") até ser
   atualizado. Ao subir o formato do app, atualizar `VERSAO_APP` e os tipos aqui.
+- Ao subir o formato do app, o PR do site entra primeiro e o do app depois, no mesmo dia: o site
+  passa a aceitar a versão antiga e a nova. Nesse intervalo, a cópia que o site gera sai na
+  versão nova e um app ainda na antiga a recusa como versão mais nova. Nada se perde, e isso se
+  resolve quando o app atualiza.
 
 ## Alarmes com grupos (versão 12)
 
@@ -33,10 +37,6 @@ edita.
 
 Os alarmes do site (`web.alarmes`, tela "Foco e alarmes") continuam à parte: não se misturam com
 estes.
-
-Ordem de merge: primeiro o PR do site (ele passa a aceitar a v11 e a v12), depois o do app, no
-mesmo dia. Entre um e outro, a cópia que o site gera sai em v12 e um app ainda na v11 a recusa
-como versão mais nova. Nada se perde, e isso se resolve quando o app atualiza.
 
 ## Listas reservadas
 
