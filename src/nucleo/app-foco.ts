@@ -1,7 +1,7 @@
 // Ponte com o app Foco (celular): o formato dos dados do app, a leitura do backup dele e a
 // geração de um backup que o app aceita de volta.
 //
-// O formato é o do app-foco, versão 11 (www/js/nucleo/esquema.js). O app passa todo backup
+// O formato é o do app-foco, versão 12 (www/js/nucleo/esquema.js). O app passa todo backup
 // que recebe pela validação dele (sanear), então aqui a guarda é estrutural: o site não
 // quebra com dado estranho e devolve ao app tudo o que recebeu. Campos que o site não usa
 // (aba, ordemTarefas, lembretes, avisosDoDia...) ficam em "extras" e voltam intactos.
@@ -10,7 +10,7 @@ import type { DataIso, Hora } from './datas.ts';
 import { ehDataIso, ehHora } from './datas.ts';
 import { por } from './objeto.ts';
 
-export const VERSAO_APP = 11;
+export const VERSAO_APP = 12;
 export const NOME_LISTA_PADRAO = 'Minhas tarefas';
 export const CORES_APP = [
   'amarelo',
@@ -84,6 +84,23 @@ export interface Pausa {
   de: DataIso;
   ate: DataIso;
 }
+// Alarmes do app (não confundir com o Alarme de web.ts, que é só do site). O site guarda,
+// junta e devolve; ainda não mostra nem edita. Toca em `hora` nos `dias` (0 é domingo); com
+// `dias` vazio é "uma vez", em `data`. Só toca com o alarme e o grupo dele (se tiver) ligados.
+export interface GrupoDeAlarme {
+  id: string;
+  nome: string;
+  ligado: boolean;
+}
+export interface AlarmeDoApp {
+  id: string;
+  grupoId: string | null;
+  rotulo: string;
+  hora: Hora;
+  dias: number[];
+  data: DataIso | null;
+  ligado: boolean;
+}
 export interface EstadoApp {
   versao: number;
   rotinas: Rotina[];
@@ -97,6 +114,8 @@ export interface EstadoApp {
   listas: Lista[];
   listaAtiva: string;
   tarefas: Tarefa[];
+  gruposDeAlarme: GrupoDeAlarme[];
+  alarmes: AlarmeDoApp[];
   extras: Record<string, unknown>;
 }
 
@@ -249,6 +268,33 @@ function marcas(valor: unknown): EstadoApp['marcasRotina'] {
   return { data: dataOuNula(valor['data']), porRotina };
 }
 
+const comoGrupoDeAlarme = (g: Bruto): GrupoDeAlarme => ({
+  id: g['id'] as string,
+  nome: texto(g['nome']) || 'Grupo',
+  ligado: g['ligado'] !== false,
+});
+
+// Hora inválida descarta o alarme. O grupo que não ficou depois do saneamento vira null.
+function alarmesDe(bruto: Bruto, idsGrupos: ReadonlySet<string>, avisos: string[]): AlarmeDoApp[] {
+  return comId(bruto['alarmes'], 'alarmes', avisos).flatMap((a) => {
+    const hora = horaOuNula(a['hora']);
+    if (hora === null) {
+      avisos.push('alarmes: hora inválida, alarme ignorado');
+      return [];
+    }
+    const diasDoAlarme = dias(a['dias']);
+    return {
+      id: a['id'] as string,
+      grupoId: dentre(a['grupoId'], idsGrupos),
+      rotulo: texto(a['rotulo']),
+      hora,
+      dias: diasDoAlarme,
+      data: diasDoAlarme.length === 0 ? dataOuNula(a['data']) : null,
+      ligado: a['ligado'] !== false,
+    };
+  });
+}
+
 const CAMPOS = [
   'versao',
   'rotinas',
@@ -262,6 +308,8 @@ const CAMPOS = [
   'listas',
   'listaAtiva',
   'tarefas',
+  'gruposDeAlarme',
+  'alarmes',
 ];
 
 // Sempre pelo menos uma lista: sem nenhuma, nasce a padrão.
@@ -288,6 +336,8 @@ export function sanearApp(bruto: unknown, gerarId: () => string): { estado: Esta
   const idsHabitos = new Set(habitos.map((h) => h.id));
   const rotinas = comId(b['rotinas'], 'rotinas', avisos).map((r) => comoRotina(r, idsHabitos, avisos));
   const rotinaAtiva = textoOuNulo(b['rotinaAtiva']);
+  const gruposDeAlarme = comId(b['gruposDeAlarme'], 'grupos de alarme', avisos).map(comoGrupoDeAlarme);
+  const alarmes = alarmesDe(b, new Set(gruposDeAlarme.map((g) => g.id)), avisos);
   const estado: EstadoApp = {
     versao: VERSAO_APP,
     rotinas,
@@ -301,6 +351,8 @@ export function sanearApp(bruto: unknown, gerarId: () => string): { estado: Esta
     listas,
     listaAtiva,
     tarefas: comId(b['tarefas'], 'tarefas', avisos).map((t) => comoTarefa(t, primeira, idsListas, avisos)),
+    gruposDeAlarme,
+    alarmes,
     extras,
   };
   return { estado, avisos };

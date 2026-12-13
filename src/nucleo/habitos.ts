@@ -1,4 +1,4 @@
-// Hábitos: o que o site faz com habitos, registros, notasHabito e pausas do app Foco (v11).
+// Hábitos: o que o site faz com habitos, registros, notasHabito e pausas do app Foco (v12).
 // Reproduz as regras do app (www/js/nucleo/habito-calculo.js, pausas.js, em-risco.js):
 // dia agendado, folga automática, sequência, pontuação no estilo do Loop e taxa recente.
 // Funções puras: recebem o estado e devolvem um estado novo, sem relógio nem DOM.
