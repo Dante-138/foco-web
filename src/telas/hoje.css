@@ -54,7 +54,8 @@
   min-width: 0;
 }
 
-.hoje-coluna > .cartao > .hoje-link {
+.hoje-coluna > .cartao > .hoje-link,
+.caixa-ver-todas {
   display: inline-block;
   margin-top: 10px;
 }

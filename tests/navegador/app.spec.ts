@@ -601,6 +601,58 @@ test('a captura anota ideia e problema em listas do app, que aparecem na tela Ta
   await expect(page.locator('.lista-nome', { hasText: /^Problemas$/ })).toHaveCount(1);
 });
 
+const DA_CAIXA = [
+  { lista: 'ideias', nome: 'Ideias', caixa: 'Ideias', link: 'Ver todas as ideias', texto: 'Ideia' },
+  { lista: 'problemas', nome: 'Problemas', caixa: 'Problemas', link: 'Ver todos os problemas', texto: 'Problema' },
+];
+
+const tarefasReservadas = (lista: string, texto: string, quantas: number) =>
+  Array.from({ length: quantas }, (_, n) => ({
+    id: `${lista}-${String(n + 1)}`,
+    listaId: lista,
+    titulo: `${texto} ${String(n + 1)}`,
+    criadaEm: 1_700_000_000_000 + n,
+  }));
+
+for (const dados of DA_CAIXA) {
+  test(`com 8 em ${dados.nome}, a caixa mostra 6, diz "e mais 2" e o link abre a lista inteira`, async ({ page }) => {
+    await trazerDoApp(
+      page,
+      {
+        listas: [...LISTAS, { id: dados.lista, nome: dados.nome }],
+        tarefas: tarefasReservadas(dados.lista, dados.texto, 8),
+        habitos: [],
+        rotinas: [],
+      },
+      './#hoje',
+    );
+    const cartaoCaixa = caixa(page, dados.caixa);
+    await expect(cartaoCaixa.locator('li')).toHaveCount(6);
+    await expect(cartaoCaixa.getByText('e mais 2', { exact: true })).toBeVisible();
+    await cartaoCaixa.getByRole('link', { name: dados.link }).click();
+    await expect(page).toHaveURL(/#tarefas$/);
+    await expect(page.locator('.lista-item.ativa .lista-nome')).toHaveText(dados.nome);
+    await expect(page.locator('.tela li.tarefa')).toHaveCount(8);
+  });
+}
+
+test('com 6 ideias, a caixa não diz "e mais" nem mostra o link', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [...LISTAS, { id: 'ideias', nome: 'Ideias' }],
+      tarefas: tarefasReservadas('ideias', 'Ideia', 6),
+      habitos: [],
+      rotinas: [],
+    },
+    './#hoje',
+  );
+  const cartaoCaixa = caixa(page, 'Ideias');
+  await expect(cartaoCaixa.locator('li')).toHaveCount(6);
+  await expect(cartaoCaixa.getByText(/e mais/)).toHaveCount(0);
+  await expect(cartaoCaixa.getByRole('link')).toHaveCount(0);
+});
+
 test('o botão Tarefa não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {
   const campo = page.getByRole('textbox', { name: 'Capturar' });
   const palavras = 'abcde '.repeat(60).trim();

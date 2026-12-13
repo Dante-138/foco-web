@@ -7,6 +7,7 @@ import { proximoAlarme, type ProximoAlarme } from './alarmes.ts';
 import { diaCompleto } from './diario.ts';
 import { horaDeMinutos, type DataIso } from './datas.ts';
 import { minutosFocadosNoDia, type DiaDe } from './foco.ts';
+import { abertasDaLista, type ListaReservada } from './fluxo.ts';
 import { resumoDoDia, sequencias, situacaoDoDia, valeNoDia, habitosVisiveis, type SituacaoDia } from './habitos.ts';
 import { metasDoPeriodo, periodoAtual } from './metas.ts';
 import { horarioDaRotina, marcasDoDia, progressoDoDia, rotinaDoDia, type Horario, type Progresso } from './rotinas.ts';
@@ -15,6 +16,7 @@ import type { EstadoWeb, Meta } from './web.ts';
 
 export const LIMITE_TAREFAS_PAINEL = 7;
 export const LIMITE_PROXIMOS_ITENS = 3;
+export const LIMITE_CAIXA_PAINEL = 6;
 
 const MEIO_DIA = 12 * 60;
 const FIM_DA_TARDE = 18 * 60;
@@ -50,6 +52,18 @@ export function tarefasDoDia(app: EstadoApp, hoje: DataIso, limite = LIMITE_TARE
   // Todas têm prazo até hoje, então quem não vence hoje está atrasada.
   const deHoje = todas.filter((t) => t.prazo === hoje).length;
   return { itens: todas.slice(0, limite), total: todas.length, atrasadas: todas.length - deHoje, deHoje };
+}
+
+// ------------------------------------------------------- ideias e problemas
+
+export interface CaixaDoPainel {
+  itens: Tarefa[]; // as mais novas, até o limite
+  total: number; // todas as abertas da lista, com ou sem limite
+}
+
+export function caixaDoPainel(app: EstadoApp, lista: ListaReservada, limite = LIMITE_CAIXA_PAINEL): CaixaDoPainel {
+  const abertas = abertasDaLista(app, lista);
+  return { itens: abertas.slice(0, limite), total: abertas.length };
 }
 
 // ---------------------------------------------------------------- hábitos
