@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { sanearApp } from '../../src/nucleo/app-foco.ts';
 import {
   ESQUEMA_APP,
   ESQUEMA_WEB,
@@ -342,6 +343,34 @@ describe('remontar', () => {
       const registros = estado['registros'] as Record<string, unknown>;
       expect(Object.hasOwn(registros, '__proto__')).toBe(true);
       expect(Object.getOwnPropertyDescriptor(registros, '__proto__')?.value).toEqual({ zz: 'feito', yy: 'outro' });
+    });
+  });
+
+  describe('cadeia inteira com "__proto__" vindo da junção', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(Object.prototype, '2026-01-01');
+      Reflect.deleteProperty(Object.prototype, 'marcadosNoFim');
+    });
+
+    const dono = (mapa: object): unknown => Object.getOwnPropertyDescriptor(mapa, '__proto__')?.value;
+
+    it('célula de registros com dono "__proto__" chega ao estado saneado como campo comum', () => {
+      const juntos = new Map([[c('celula', 'registros', '__proto__', '2026-01-01'), '"feito"']]);
+      const { estado } = sanearApp(remontar(juntos, {}, ESQUEMA_APP), () => 'id-novo');
+      expect(Object.getPrototypeOf(estado.registros)).toBe(Object.prototype);
+      expect(Object.hasOwn(estado.registros, '__proto__')).toBe(true);
+      expect(dono(estado.registros)).toEqual({ '2026-01-01': 'feito' });
+      expect(estado.registros['2026-01-01']).toBeUndefined();
+      expect(Object.hasOwn(Object.prototype, '2026-01-01')).toBe(false);
+    });
+
+    it('preferência "__proto__" chega a extras como campo comum e não empresta as chaves dela', () => {
+      const juntos = new Map([[c('pref', '__proto__'), '{"marcadosNoFim":false}']]);
+      const { estado } = sanearApp(remontar(juntos, {}, ESQUEMA_APP), () => 'id-novo');
+      expect(estado.extras['marcadosNoFim']).toBeUndefined();
+      expect(Object.getPrototypeOf(estado.extras)).toBe(Object.prototype);
+      expect(dono(estado.extras)).toEqual({ marcadosNoFim: false });
+      expect(Object.hasOwn(Object.prototype, 'marcadosNoFim')).toBe(false);
     });
   });
 
