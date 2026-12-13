@@ -3,16 +3,19 @@
 //
 // O ID do cliente não é segredo: ele identifica o app na tela de permissão do Google. A chave
 // secreta do cliente nunca entra no site. O token fica só neste navegador e vale uma hora.
+//
+// O `state` do login é sorteado a cada tentativa e guardado na sessão da aba: na volta, só um
+// endereço com o mesmo valor vira token guardado, e o valor vale uma vez (src/nucleo/login-google.ts).
+
+import { estadoDeLogin, lerVolta } from '../nucleo/login-google.ts';
 
 // Preenchido quando o cliente OAuth do Google existir (ver docs/PONTE.md).
 const CONFIG: { clienteId: string } = { clienteId: '' };
 export const CLIENTE_ID = CONFIG.clienteId;
 
-const ESCOPOS = [
-  'https://www.googleapis.com/auth/drive.appdata',
-  'https://www.googleapis.com/auth/calendar.readonly',
-].join(' ');
+const ESCOPOS = 'https://www.googleapis.com/auth/drive.appdata';
 const CHAVE_TOKEN = 'foco-web:google';
+const CHAVE_LOGIN = 'foco-web:login';
 const API = 'https://www.googleapis.com';
 
 export class ErroGoogle extends Error {}
@@ -37,29 +40,43 @@ export function sair(): void {
   localStorage.removeItem(CHAVE_TOKEN);
 }
 
-// Vai para a tela de login do Google. Na volta, capturarRetorno() guarda o token.
+// Vai para a tela de login do Google, com um `state` novo guardado na sessão. Na volta,
+// capturarRetorno() só guarda o token se o endereço trouxer esse mesmo `state`.
 export function entrar(): void {
+  const estado = estadoDeLogin(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.setItem(CHAVE_LOGIN, estado);
   const parametros = new URLSearchParams({
     client_id: CLIENTE_ID,
     redirect_uri: enderecoDeVolta(),
     response_type: 'token',
     scope: ESCOPOS,
     include_granted_scopes: 'true',
-    state: 'foco-web',
+    state: estado,
   });
   location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${parametros.toString()}`);
 }
 
-// Na carga da página: se ela voltou do login, guarda o token, limpa o endereço e devolve a
-// mensagem para mostrar (ou null se não era volta de login).
+// Na carga da página: se ela voltou do login, aplica o resultado e devolve a mensagem para
+// mostrar (ou null se não era volta de login). Só um endereço com o `state` guardado por entrar()
+// vira token guardado; o endereço de volta é sempre limpo e nenhum texto dele vai para a tela.
 export function capturarRetorno(): string | null {
   const parametros = new URLSearchParams(location.hash.replace(/^#/, ''));
-  if (parametros.get('state') !== 'foco-web') return null;
+  const volta = lerVolta(
+    {
+      state: parametros.get('state'),
+      token: parametros.get('access_token'),
+      erro: parametros.get('error'),
+      duracao: parametros.get('expires_in'),
+    },
+    sessionStorage.getItem(CHAVE_LOGIN),
+    Date.now(),
+  );
+  if (volta.tipo === 'nenhuma') return null;
   history.replaceState(null, '', `${location.pathname}#ponte`);
-  const valor = parametros.get('access_token');
-  if (!valor) return `O Google não liberou o acesso (${parametros.get('error') ?? 'cancelado'}).`;
-  const duracao = Number(parametros.get('expires_in') ?? '3600');
-  localStorage.setItem(CHAVE_TOKEN, JSON.stringify({ valor, expira: Date.now() + duracao * 1000 }));
+  if (volta.tipo === 'estranha') return 'Login do Google não reconhecido';
+  sessionStorage.removeItem(CHAVE_LOGIN);
+  if (volta.tipo === 'recusada') return 'O Google não liberou o acesso';
+  localStorage.setItem(CHAVE_TOKEN, JSON.stringify({ valor: volta.valor, expira: volta.expira }));
   return 'Conta conectada';
 }
 

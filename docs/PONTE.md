@@ -76,5 +76,7 @@ Decisão de 16/11/2026: arquivos na pasta oculta do app no Google Drive da pesso
   do projeto do dono, com origem `https://dante-138.github.io` e endereço de volta
   `https://dante-138.github.io/foco-web/`. O ID do cliente fica em `src/servicos/google.ts`;
   a chave secreta nunca entra no repositório.
+  O `state` é aleatório por tentativa, guardado na sessão do navegador e conferido na volta (vale
+  uma vez); o login pede só `drive.appdata`.
 - Parte do app: ler e gravar `foco-sync.json` com o mesmo `mesclar` (cliente OAuth Android do
   mesmo projeto). Até lá, o site sincroniza entre navegadores e o celular entra pela ponte v1.
