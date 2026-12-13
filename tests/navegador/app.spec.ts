@@ -1252,7 +1252,7 @@ test('Pôr na rotina com duas rotinas pergunta qual e põe só na escolhida', as
   await abrirHabito(page);
   await folhasAbertas(page).getByRole('button', { name: 'Pôr na rotina' }).click();
   const escolha = page.getByRole('dialog', { name: 'Pôr na rotina' });
-  await expect(escolha.locator('.hab-rotinas').getByRole('button')).toHaveText(['Manhã', 'Tarde']);
+  await expect(escolha.locator('.fluxo-escolhas').getByRole('button')).toHaveText(['Manhã', 'Tarde']);
   await escolha.getByRole('button', { name: 'Tarde' }).click();
   await expect(folhasAbertas(page)).toHaveCount(0);
   await avisoPorCima(page, 'Posto na rotina');

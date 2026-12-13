@@ -245,11 +245,6 @@
   border-bottom: 1px solid var(--linha);
 }
 
-.hab-rotinas {
-  display: grid;
-  gap: 8px;
-}
-
 .hab-painel {
   display: grid;
   gap: 10px;
