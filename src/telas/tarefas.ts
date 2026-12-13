@@ -4,6 +4,7 @@
 
 import type { Tarefa } from '../nucleo/app-foco.ts';
 import {
+  LIMITE_NOTAS,
   VISAO_ESTRELA,
   ORDENS,
   adicionarSubtarefa,
@@ -15,7 +16,6 @@ import {
   concluirTarefa,
   contagens,
   criarLista,
-  criarTarefa,
   descreverRepeticao,
   desfazerConclusao,
   editarTarefa,
@@ -36,7 +36,13 @@ import {
   type MudancaTarefa,
   type Ordem,
 } from '../nucleo/tarefas.ts';
-import { LISTA_IDEIAS, LISTA_PROBLEMAS } from '../nucleo/fluxo.ts';
+import {
+  LISTA_IDEIAS,
+  LISTA_PROBLEMAS,
+  SEM_LISTA_DE_TAREFAS,
+  capturarNaListaAberta,
+  listaAberta,
+} from '../nucleo/fluxo.ts';
 import { loja } from '../dados/loja.ts';
 import {
   abrirFolha,
@@ -339,26 +345,19 @@ function desenharCorpo(alvo: HTMLElement, est: Estado, ctx: Contexto, refazer: (
 function formularioAdicao(ctx: Contexto): { form: HTMLFormElement; titulo: HTMLInputElement } {
   const titulo = entrada('', { placeholder: 'Adicionar tarefa (Enter)' });
   titulo.setAttribute('aria-label', 'Título da nova tarefa');
+  titulo.maxLength = LIMITE_NOTAS;
   const data = entrada('', { tipo: 'date' });
   data.setAttribute('aria-label', 'Data da nova tarefa');
   data.classList.add('tarefas-data-rapida');
   const adicionar = (): void => {
-    const app = loja.app();
-    const antes = app.tarefas.length;
+    const antes = loja.app();
     const id = ctx.gerarId();
-    loja.mudarApp((e) =>
-      criarTarefa(
-        e,
-        {
-          id,
-          titulo: titulo.value,
-          prazo: data.value === '' ? null : data.value,
-          estrela: e.listaAtiva === VISAO_ESTRELA,
-        },
-        ctx.agora(),
-      ),
-    );
-    if (loja.app().tarefas.length === antes) return;
+    const prazo = data.value === '' ? null : data.value;
+    loja.mudarApp((e) => capturarNaListaAberta(e, { id, texto: titulo.value, agora: ctx.agora(), prazo }));
+    if (loja.app() === antes) {
+      if (titulo.value.trim() !== '' && !listaAberta(antes)) aviso(SEM_LISTA_DE_TAREFAS);
+      return;
+    }
     titulo.value = '';
     data.value = '';
     titulo.focus();

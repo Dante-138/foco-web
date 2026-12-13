@@ -4,7 +4,14 @@
 // página, atrás de qualquer folha aberta. Passo recusado pelo núcleo deixa o estado como está.
 
 import type { Habito, Rotina } from '../nucleo/app-foco.ts';
-import { desfazerHabito, habitoParaRotina, tarefaParaHabito, tirarDaRotina, virarTarefa } from '../nucleo/fluxo.ts';
+import {
+  SEM_LISTA_DE_TAREFAS,
+  desfazerHabito,
+  habitoParaRotina,
+  tarefaParaHabito,
+  tirarDaRotina,
+  virarTarefa,
+} from '../nucleo/fluxo.ts';
 import { LIMITES_ROTINA } from '../nucleo/rotinas.ts';
 import { moverTarefa, tarefaPorId } from '../nucleo/tarefas.ts';
 import { loja } from '../dados/loja.ts';
@@ -19,7 +26,7 @@ export function virarTarefaDaIdeia(id: string): void {
   const app = loja.app();
   loja.mudarApp((e) => virarTarefa(e, id));
   if (loja.app() === app) {
-    aviso('Falta uma lista de tarefas');
+    aviso(SEM_LISTA_DE_TAREFAS);
     return;
   }
   aviso('Virou tarefa', () => {

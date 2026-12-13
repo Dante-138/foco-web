@@ -3,12 +3,15 @@ import { sanearApp, type EstadoApp } from '../../src/nucleo/app-foco.ts';
 import {
   LISTA_IDEIAS,
   LISTA_PROBLEMAS,
+  SEM_LISTA_DE_TAREFAS,
   abertasDaLista,
   capturar,
+  capturarNaListaAberta,
   criarTarefaComum,
   dividirTexto,
   desfazerHabito,
   habitoParaRotina,
+  listaAberta,
   listaDeTarefas,
   tarefaParaHabito,
   tirarDaRotina,
@@ -258,6 +261,129 @@ describe('capturar', () => {
   it('sem lista reservada e sem lista comum, não cria nada', () => {
     const base = app({ listas: [{ id: LISTA_IDEIAS, nome: 'Ideias' }] });
     expect(capturar(base, { id: 't1', texto: 'Comprar café', agora: 1 })).toBe(base);
+  });
+});
+
+describe('SEM_LISTA_DE_TAREFAS', () => {
+  it('é o aviso de quando falta uma lista de tarefas', () => {
+    expect(SEM_LISTA_DE_TAREFAS).toBe('Falta uma lista de tarefas');
+  });
+});
+
+describe('capturar com prazo e estrela', () => {
+  it('chegam na tarefa da lista comum e da reservada', () => {
+    const comum = capturar(app({}), { id: 't1', texto: 'Pagar', agora: 1, prazo: '2026-12-14', estrela: true });
+    expect(comum.tarefas[0]).toMatchObject({ listaId: 'l1', prazo: '2026-12-14', estrela: true });
+    const reservada = capturar(app({}), {
+      id: 't1',
+      texto: 'Ideia',
+      agora: 1,
+      lista: LISTA_IDEIAS,
+      prazo: '2026-12-14',
+      estrela: true,
+    });
+    expect(reservada.tarefas[0]).toMatchObject({ listaId: LISTA_IDEIAS, prazo: '2026-12-14', estrela: true });
+  });
+
+  it('sem eles, a tarefa nasce sem prazo e sem estrela', () => {
+    const comum = capturar(app({}), { id: 't1', texto: 'Pagar', agora: 1 });
+    expect(comum.tarefas[0]).toMatchObject({ prazo: null, estrela: false });
+    const reservada = capturar(app({}), { id: 't1', texto: 'Ideia', agora: 1, lista: LISTA_IDEIAS });
+    expect(reservada.tarefas[0]).toMatchObject({ prazo: null, estrela: false });
+  });
+});
+
+describe('listaAberta', () => {
+  const listas = [
+    { id: LISTA_IDEIAS, nome: 'Ideias' },
+    { id: 'l1', nome: 'Casa' },
+  ];
+
+  it('a lista comum aberta', () => {
+    expect(listaAberta(app({ listas: [...listas, { id: 'l2', nome: 'Trabalho' }], listaAtiva: 'l2' }))?.id).toBe('l2');
+  });
+
+  it('a lista reservada aberta', () => {
+    expect(listaAberta(app({ listas, listaAtiva: LISTA_IDEIAS }))?.id).toBe(LISTA_IDEIAS);
+  });
+
+  it('na visão de estrela, a lista das tarefas comuns', () => {
+    expect(listaAberta(app({ listas, listaAtiva: 'estrela' }))?.id).toBe('l1');
+  });
+
+  it('na visão de estrela só com reservadas, nada', () => {
+    expect(listaAberta(app({ listas: listas.slice(0, 1), listaAtiva: 'estrela' }))).toBeUndefined();
+  });
+
+  it('com uma lista ativa que não existe mais, a primeira comum', () => {
+    expect(listaAberta({ ...app({ listas }), listaAtiva: 'apagada' })?.id).toBe('l1');
+  });
+
+  it('sem lista nenhuma, nada', () => {
+    expect(listaAberta({ ...app({}), listas: [] })).toBeUndefined();
+  });
+});
+
+describe('capturarNaListaAberta', () => {
+  const listas = [
+    { id: LISTA_IDEIAS, nome: 'Ideias' },
+    { id: 'l1', nome: 'Casa' },
+  ];
+  const dados = { id: 't1', texto: 'Ligar para o banco', agora: 7 };
+
+  it('com uma lista comum aberta, a tarefa nasce nela e sem estrela', () => {
+    const r = capturarNaListaAberta(app({ listas, listaAtiva: 'l1' }), dados);
+    expect(r.tarefas).toHaveLength(1);
+    expect(r.tarefas[0]).toMatchObject({ id: 't1', listaId: 'l1', titulo: dados.texto, criadaEm: 7, estrela: false });
+  });
+
+  it('com Ideias aberta, nasce em Ideias e nenhuma lista é criada', () => {
+    const base = app({ listas, listaAtiva: LISTA_IDEIAS });
+    const r = capturarNaListaAberta(base, dados);
+    expect(r.tarefas[0]?.listaId).toBe(LISTA_IDEIAS);
+    expect(r.listas).toBe(base.listas);
+  });
+
+  it('na visão de estrela, nasce na lista comum e com estrela', () => {
+    const r = capturarNaListaAberta(app({ listas, listaAtiva: 'estrela' }), dados);
+    expect(r.tarefas[0]).toMatchObject({ listaId: 'l1', estrela: true });
+  });
+
+  it('na visão de estrela só com reservadas, nada é criado', () => {
+    const base = app({ listas: listas.slice(0, 1), listaAtiva: 'estrela' });
+    expect(capturarNaListaAberta(base, dados)).toBe(base);
+  });
+
+  it('sem lista nenhuma, nada é criado e nenhuma tarefa fica sem lista', () => {
+    const base: EstadoApp = { ...app({}), listas: [] };
+    const r = capturarNaListaAberta(base, dados);
+    expect(r).toBe(base);
+    expect(r.tarefas).toHaveLength(0);
+  });
+
+  it('texto longo: título cortado em fim de palavra e o texto inteiro nas notas', () => {
+    const texto = frase(900);
+    const r = capturarNaListaAberta(app({}), { ...dados, texto });
+    expect(r.tarefas[0]?.titulo).toBe(TITULO_DA_FRASE);
+    expect(r.tarefas[0]?.notas).toBe(texto);
+  });
+
+  it('notas acima do limite não criam nada', () => {
+    const base = app({});
+    expect(capturarNaListaAberta(base, { ...dados, texto: 'a'.repeat(2001) })).toBe(base);
+    expect(capturarNaListaAberta(base, { ...dados, texto: 'a'.repeat(2000) }).tarefas).toHaveLength(1);
+  });
+
+  it('texto vazio e id repetido não criam nada', () => {
+    const base = app({ tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Antiga' }] });
+    expect(capturarNaListaAberta(base, { ...dados, texto: '  ' })).toBe(base);
+    expect(capturarNaListaAberta(base, dados)).toBe(base);
+  });
+
+  it('o prazo chega na tarefa', () => {
+    const r = capturarNaListaAberta(app({}), { ...dados, prazo: '2026-12-20' });
+    expect(r.tarefas[0]?.prazo).toBe('2026-12-20');
+    expect(capturarNaListaAberta(app({}), { ...dados, prazo: null }).tarefas[0]?.prazo).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@
 import {
   LISTA_IDEIAS,
   LISTA_PROBLEMAS,
+  SEM_LISTA_DE_TAREFAS,
   abertasDaLista,
   capturar,
   listaDeTarefas,
@@ -54,7 +55,7 @@ export function barraDeCaptura(ctx: Contexto): HTMLElement {
     const dados = { id: ctx.gerarId(), texto: campo.value, agora: ctx.agora() };
     loja.mudarApp((e) => capturar(e, destino === 'tarefa' ? dados : { ...dados, lista: destino }));
     if (loja.app() === antes) {
-      aviso(destino === 'tarefa' && !listaDeTarefas(antes) ? 'Falta uma lista de tarefas' : 'Nada anotado');
+      aviso(destino === 'tarefa' && !listaDeTarefas(antes) ? SEM_LISTA_DE_TAREFAS : 'Nada anotado');
       return;
     }
     campo.value = '';

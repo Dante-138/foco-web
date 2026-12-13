@@ -3,12 +3,23 @@
 // passo cria o próximo item e só então fecha o anterior: sem destino criado, nada muda.
 
 import type { EstadoApp, Lista, Tarefa } from './app-foco.ts';
-import { LIMITE_NOTAS, LIMITE_TITULO, criarLista, criarTarefa, moverTarefa, type NovaTarefa } from './tarefas.ts';
+import {
+  LIMITE_NOTAS,
+  LIMITE_TITULO,
+  VISAO_ESTRELA,
+  criarLista,
+  criarTarefa,
+  moverTarefa,
+  type NovaTarefa,
+} from './tarefas.ts';
 import { LIMITES_HABITO, camposPadrao, criarHabito, excluirHabito } from './habitos.ts';
 import { adicionarItem, excluirItem, ligarItem } from './rotinas.ts';
 
 export const LISTA_IDEIAS = 'ideias';
 export const LISTA_PROBLEMAS = 'problemas';
+
+// O aviso de quem tenta criar tarefa comum sem ter uma lista comum onde pô-la.
+export const SEM_LISTA_DE_TAREFAS = 'Falta uma lista de tarefas';
 
 export type ListaReservada = typeof LISTA_IDEIAS | typeof LISTA_PROBLEMAS;
 
@@ -47,28 +58,54 @@ export function dividirTexto(bruto: string): { titulo: string; notas: string } {
   return { titulo, notas: titulo === texto ? '' : texto };
 }
 
-// Tarefa comum criada fora da tela Tarefas (tela Hoje, paleta, captura): nasce na lista das
-// tarefas comuns, nunca numa reservada, mesmo que uma delas esteja aberta. Sem lista comum, título
-// vazio ou id repetido: nada é criado e o estado volta igual (a tela mantém o texto).
+// Tarefa comum criada sem passar pelo texto longo (a captura e as telas usam `capturar`): nasce
+// na lista das tarefas comuns, nunca numa reservada, mesmo que uma delas esteja aberta. Sem lista
+// comum, título vazio ou id repetido: nada é criado e o estado volta igual (a tela mantém o texto).
 export function criarTarefaComum(app: EstadoApp, nova: Omit<NovaTarefa, 'listaId'>, agora: number): EstadoApp {
   const lista = listaDeTarefas(app);
   return lista ? criarTarefa(app, { ...nova, listaId: lista.id }, agora) : app;
+}
+
+// A lista onde nasce a tarefa anotada na tela Tarefas: a lista aberta, se existe (comum ou
+// reservada); na visão de estrela, ou com uma `listaAtiva` que não existe mais, a das comuns.
+export function listaAberta(app: EstadoApp): Lista | undefined {
+  return app.listas.find((l) => l.id === app.listaAtiva) ?? listaDeTarefas(app);
+}
+
+type Anotacao = { id: string; texto: string; agora: number } & Pick<NovaTarefa, 'prazo' | 'estrela'>;
+
+// Cria a tarefa de um texto digitado na lista indicada: título e notas saem de `dividirTexto`.
+// Notas acima do limite, texto vazio ou id repetido: o estado volta igual.
+function anotar(app: EstadoApp, listaId: string, anotacao: Anotacao): EstadoApp {
+  const { texto, agora, ...resto } = anotacao;
+  const { titulo, notas } = dividirTexto(texto);
+  if (notas.length > LIMITE_NOTAS) return app;
+  return criarTarefa(app, { ...resto, titulo, notas, listaId }, agora);
 }
 
 // Anota um texto como tarefa: numa lista reservada (criada aqui se faltar) ou, sem "lista", na
 // lista das tarefas comuns. Texto vazio (criarTarefa recusa o título vazio), texto maior que as
 // notas, id repetido ou falta de lista comum: nada é criado e o estado volta igual (a tela
 // mantém o texto).
-export function capturar(
-  app: EstadoApp,
-  dados: { id: string; texto: string; agora: number; lista?: ListaReservada },
-): EstadoApp {
-  const { titulo, notas } = dividirTexto(dados.texto);
-  if (notas.length > LIMITE_NOTAS) return app;
-  if (dados.lista === undefined) return criarTarefaComum(app, { id: dados.id, titulo, notas }, dados.agora);
-  const base = criarLista(app, { id: dados.lista, nome: NOME_AO_CRIAR[dados.lista] });
-  const novo = criarTarefa(base, { id: dados.id, titulo, notas, listaId: dados.lista }, dados.agora);
+export function capturar(app: EstadoApp, dados: { lista?: ListaReservada } & Anotacao): EstadoApp {
+  const { lista, ...anotacao } = dados;
+  if (lista === undefined) {
+    const comum = listaDeTarefas(app);
+    return comum ? anotar(app, comum.id, anotacao) : app;
+  }
+  const base = criarLista(app, { id: lista, nome: NOME_AO_CRIAR[lista] });
+  const novo = anotar(base, lista, anotacao);
   return novo === base ? app : novo;
+}
+
+// Anota um texto na lista aberta da tela Tarefas (`listaAberta`), com estrela só na visão de
+// estrela. Sem lista, texto vazio, notas acima do limite ou id repetido: o estado volta igual.
+export function capturarNaListaAberta(
+  app: EstadoApp,
+  dados: { id: string; texto: string; agora: number } & Pick<NovaTarefa, 'prazo'>,
+): EstadoApp {
+  const lista = listaAberta(app);
+  return lista ? anotar(app, lista.id, { ...dados, estrela: app.listaAtiva === VISAO_ESTRELA }) : app;
 }
 
 // As tarefas abertas de uma lista reservada, da mais nova para a mais antiga.

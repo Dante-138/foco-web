@@ -38,7 +38,8 @@ Regras:
 - O usuário pode renomear a lista: o que vale é o id. Se ele a apagar, a próxima captura cria de
   novo.
 - Texto longo: o título é a primeira linha, até 200 caracteres, cortado em fim de palavra. Se
-  algo ficou de fora do título, o texto inteiro vai para as notas (até 2000 caracteres).
+  algo ficou de fora do título, o texto inteiro vai para as notas (até 2000 caracteres). Vale em
+  todo lugar que cria tarefa de texto digitado: captura, tela Hoje, paleta e tela Tarefas.
 
 Conferido no app (`esquema.js` e `mesclar.js`), nas duas pontas:
 
