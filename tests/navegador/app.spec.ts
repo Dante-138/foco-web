@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { novoId } from '../../src/nucleo/ids.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -651,6 +651,64 @@ test('com 6 ideias, a caixa não diz "e mais" nem mostra o link', async ({ page 
   await expect(cartaoCaixa.locator('li')).toHaveCount(6);
   await expect(cartaoCaixa.getByText(/e mais/)).toHaveCount(0);
   await expect(cartaoCaixa.getByRole('link')).toHaveCount(0);
+});
+
+test('o rodapé da folha da tarefa a 360 px: Concluir ocupa a linha de baixo, inteira', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await trazerDoApp(
+    page,
+    { listas: LISTAS, tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Pagar a conta' }], habitos: [], rotinas: [] },
+    './#tarefas',
+  );
+  await page.getByRole('button', { name: /Pagar a conta/ }).click();
+  const folha = folhasAbertas(page);
+  await expect(folha).toHaveCount(1);
+  const caixas = async () => {
+    const medir = async (alvo: Locator) => {
+      const retangulo = await alvo.boundingBox();
+      if (!retangulo) throw new Error('sem caixa para medir');
+      return retangulo;
+    };
+    return {
+      folha: await medir(folha),
+      rodape: await medir(folha.locator('.tarefas-rodape')),
+      excluir: await medir(folha.getByRole('button', { name: 'Excluir', exact: true })),
+      estrela: await medir(folha.getByRole('button', { name: 'Marcar com estrela' })),
+      concluir: await medir(folha.getByRole('button', { name: 'Concluir', exact: true })),
+    };
+  };
+  const m = await caixas();
+  // (a) Excluir e a estrela na mesma linha.
+  expect(Math.abs(m.excluir.y - m.estrela.y)).toBeLessThanOrEqual(1);
+  // (b) Concluir abaixo dos dois.
+  expect(m.concluir.y).toBeGreaterThanOrEqual(Math.max(m.excluir.y, m.estrela.y) + m.excluir.height - 1);
+  // (c) Concluir com a largura do rodapé.
+  expect(Math.abs(m.concluir.width - m.rodape.width)).toBeLessThanOrEqual(1);
+  // (d) Nenhum dos três passa da borda da folha.
+  const borda = m.folha.x + m.folha.width;
+  for (const b of [m.excluir, m.estrela, m.concluir]) {
+    expect(b.x).toBeGreaterThanOrEqual(m.folha.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(borda + 1);
+  }
+});
+
+test('o rodapé da folha da tarefa na largura padrão continua com os três botões em uma linha', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    { listas: LISTAS, tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Pagar a conta' }], habitos: [], rotinas: [] },
+    './#tarefas',
+  );
+  await page.getByRole('button', { name: /Pagar a conta/ }).click();
+  const folha = folhasAbertas(page);
+  await expect(folha).toHaveCount(1);
+  const ys = await Promise.all(
+    ['Excluir', 'Marcar com estrela', 'Concluir'].map(async (nome) => {
+      const retangulo = await folha.getByRole('button', { name: nome, exact: true }).boundingBox();
+      if (!retangulo) throw new Error('sem caixa para medir');
+      return retangulo.y;
+    }),
+  );
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(1);
 });
 
 test('o botão Tarefa não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {

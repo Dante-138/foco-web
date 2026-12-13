@@ -280,6 +280,18 @@
   justify-content: space-between;
 }
 
+/* Celular estreito: Excluir e a estrela lado a lado, Concluir sozinho na linha de baixo, inteiro. */
+@media (width <= 480px) {
+  .tarefas-rodape {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+
+  .tarefas-rodape > .botao-primario {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (width <= 820px) {
   .tarefas-grade {
     grid-template-columns: minmax(0, 1fr);
