@@ -7,7 +7,7 @@ de formato de qualquer lado entra aqui antes do merge.
 
 | Dado                                                    | Dono       | Formato                                   |
 | ------------------------------------------------------- | ---------- | ----------------------------------------- |
-| Rotinas, hábitos, registros, notas de hábito, pausas,   | app e site | estado do app, versão 11 (`esquema.js` do |
+| Rotinas, hábitos, registros, notas de hábito, pausas,   | app e site | estado do app, versão 12 (`esquema.js` do |
 | listas e tarefas                                        |            | app; `src/nucleo/app-foco.ts` aqui)       |
 | Notas, eventos, diário, metas, revisões, alarmes, foco, | só o site  | `src/nucleo/web.ts`, versão 1             |
 | visão                                                   |            |                                           |
@@ -20,6 +20,23 @@ Regras:
 - O app nunca lê nem escreve os dados que são só do site.
 - Versão do app maior que a do site: o site recusa o backup ("versão mais nova") até ser
   atualizado. Ao subir o formato do app, atualizar `VERSAO_APP` e os tipos aqui.
+
+## Alarmes com grupos (versão 12)
+
+O estado do app ganha duas coleções: `gruposDeAlarme` (`id`, `nome`, `ligado`) e `alarmes` (`id`,
+`grupoId`, `rotulo`, `hora`, `dias`, `data`, `ligado`). Um alarme toca em `hora` nos `dias` da
+semana (0 a 6, 0 é domingo, como `Date.getDay`); com `dias` vazio é "uma vez" e toca só em `data`.
+Ele só toca quando está ligado, o grupo dele (se tiver) está ligado e, sendo "uma vez", a data e a
+hora ainda não passaram. Ligar ou desligar o grupo não muda o `ligado` dos alarmes. O site guarda,
+junta (cada grupo e cada alarme é um pedaço, como cada tarefa) e devolve; ainda não mostra nem
+edita.
+
+Os alarmes do site (`web.alarmes`, tela "Foco e alarmes") continuam à parte: não se misturam com
+estes.
+
+Ordem de merge: primeiro o PR do site (ele passa a aceitar a v11 e a v12), depois o do app, no
+mesmo dia. Entre um e outro, a cópia que o site gera sai em v12 e um app ainda na v11 a recusa
+como versão mais nova. Nada se perde, e isso se resolve quando o app atualiza.
 
 ## Listas reservadas
 
