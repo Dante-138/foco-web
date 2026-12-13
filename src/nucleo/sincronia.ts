@@ -178,7 +178,7 @@ function por(objeto: Bruto, chave: string, valor: unknown): void {
 const comId = (valor: unknown, id: string): unknown => (ehObjeto(valor) ? { ...valor, id } : valor);
 
 function subObjeto(estado: Bruto, nome: string): Bruto {
-  const atual = estado[nome];
+  const atual = Object.hasOwn(estado, nome) ? estado[nome] : undefined;
   if (ehObjeto(atual)) return atual;
   const novo: Bruto = {};
   por(estado, nome, novo);

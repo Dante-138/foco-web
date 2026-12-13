@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   ESQUEMA_APP,
   ESQUEMA_WEB,
@@ -322,6 +322,27 @@ describe('remontar', () => {
     expect(({} as Record<string, unknown>)['poluido']).toBeUndefined();
     expect(estado['registros']).toEqual({ h1: { d1: 1, d2: 2 } });
     expect('x' in estado).toBe(false);
+  });
+
+  describe('com dono de célula "__proto__"', () => {
+    // Se um teste falhar com o protótipo sujo, o resto não pode herdar a sujeira.
+    afterEach(() => {
+      Reflect.deleteProperty(Object.prototype, 'zz');
+      Reflect.deleteProperty(Object.prototype, 'yy');
+    });
+
+    it('guarda a célula como propriedade própria do mapa, sem tocar em Object.prototype', () => {
+      const juntos = new Map([
+        [c('celula', 'registros', '__proto__', 'zz'), '"feito"'],
+        [c('celula', 'registros', '__proto__', 'yy'), '"outro"'],
+      ]);
+      const estado = remontar(juntos, {}, ESQUEMA_APP);
+      expect(Object.hasOwn(Object.prototype, 'zz')).toBe(false);
+      expect(({} as Record<string, unknown>)['zz']).toBeUndefined();
+      const registros = estado['registros'] as Record<string, unknown>;
+      expect(Object.hasOwn(registros, '__proto__')).toBe(true);
+      expect(Object.getOwnPropertyDescriptor(registros, '__proto__')?.value).toEqual({ zz: 'feito', yy: 'outro' });
+    });
   });
 
   it('não cria chave local que o aparelho não tem', () => {
