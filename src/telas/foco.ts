@@ -312,7 +312,7 @@ function cartaoAlarmes(ctx: Contexto): { no: HTMLElement; desenhar: () => void; 
       lista,
       alarmes.length > 0
         ? alarmes.map((a) => linhaAlarme(ctx, a))
-        : [h('li', { class: 'foco-vazio' }, vazio('Nenhum alarme ainda. Crie o primeiro.'))],
+        : [h('li', { class: 'foco-vazio' }, vazio('Nenhum alarme'))],
     );
     proximo.textContent = textoProximo(ctx);
   };
@@ -333,11 +333,7 @@ function cartaoAlarmes(ctx: Contexto): { no: HTMLElement; desenhar: () => void; 
     blocoPermissao(),
     proximo,
     lista,
-    h(
-      'p',
-      { class: 'foco-nota' },
-      'O alarme do site só toca com o site aberto. O celular toca pelo app Foco, mesmo fechado.',
-    ),
+    h('p', { class: 'foco-nota' }, 'O alarme do site só toca com o site aberto.'),
   );
   return {
     no,
@@ -472,7 +468,7 @@ export const montar: MontarTela = (raiz, ctx) => {
   const alarmes = cartaoAlarmes(ctx);
   trocar(
     raiz,
-    cabecalhoTela('Foco e alarmes', 'Um bloco de foco de cada vez, e alarmes para não perder a hora.'),
+    cabecalhoTela('Foco e alarmes'),
     h('div', { class: 'foco-grade' }, h('div', { class: 'foco-coluna' }, timer.no, sessoes.no), alarmes.no),
   );
   const redesenhar = (): void => {

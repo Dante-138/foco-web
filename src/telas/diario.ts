@@ -242,9 +242,7 @@ class TelaDiario {
     const lista = sem ? entradasRecentes(web, LIMITE_HISTORICO) : buscarEntradas(web, this.busca, 100);
     trocar(
       this.historico,
-      lista.length === 0
-        ? vazio(sem ? 'Nenhuma entrada ainda. Escreva a de hoje.' : 'Nada encontrado para essa busca.')
-        : lista.map((e) => this.itemHistorico(e)),
+      lista.length === 0 ? vazio(sem ? 'Nenhuma entrada' : 'Nada encontrado') : lista.map((e) => this.itemHistorico(e)),
     );
   }
 
@@ -292,7 +290,7 @@ class TelaDiario {
     campoBusca.setAttribute('aria-label', 'Buscar no diário');
     trocar(
       this.raiz,
-      cabecalhoTela('Diário', 'O que você entregou e otimizou, dia a dia.'),
+      cabecalhoTela('Diário'),
       h(
         'div',
         { class: 'diario-grade' },

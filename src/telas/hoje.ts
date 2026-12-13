@@ -102,10 +102,7 @@ function linhaDeItem(item: ItemRotina, rotinaId: string, ctx: Contexto): HTMLEle
 function desenharAgora(zona: HTMLElement, ctx: Contexto): void {
   const agora = agoraDaRotina(loja.app(), ctx.hoje(), instanteLocal(ctx.agora()).minutos);
   if (!agora) {
-    trocar(
-      zona,
-      vazio('Nenhuma rotina para hoje.', link('rotinas', 'Criar ou ajustar rotinas', 'botao botao-secundario')),
-    );
+    trocar(zona, vazio('Nenhuma rotina hoje', link('rotinas', 'Criar ou ajustar rotinas', 'botao botao-secundario')));
     return;
   }
   const { rotina, progresso, horario, proximos } = agora;
@@ -144,11 +141,7 @@ function desenharAgora(zona: HTMLElement, ctx: Contexto): void {
       : null,
     proximos.length > 0
       ? h('ul', { class: 'lista' }, ...proximos.map((i) => linhaDeItem(i, rotina.id, ctx)))
-      : h(
-          'p',
-          { class: 'secundario' },
-          progresso.total === 0 ? 'A rotina não tem itens.' : 'Tudo marcado na rotina de hoje.',
-        ),
+      : h('p', { class: 'secundario' }, progresso.total === 0 ? 'Rotina sem itens' : 'Tudo marcado'),
   );
 }
 
@@ -186,14 +179,14 @@ function desenharTarefas(zona: HTMLElement, ctx: Contexto): void {
   trocar(
     zona,
     itens.length === 0
-      ? h('p', { class: 'secundario' }, 'Nada para hoje. Adicione abaixo o que precisa sair do papel.')
+      ? h('p', { class: 'secundario' }, 'Nada para hoje')
       : h('ul', { class: 'lista' }, ...itens.map((t) => linhaDeTarefa(t, hoje, ctx))),
     total > itens.length ? h('p', { class: 'secundario' }, `e mais ${String(total - itens.length)}`) : null,
   );
 }
 
 function adicionarRapido(ctx: Contexto): HTMLElement {
-  const titulo = entrada('', { placeholder: 'Adicionar tarefa para hoje (Enter)' });
+  const titulo = entrada('', { placeholder: 'Tarefa para hoje' });
   titulo.setAttribute('aria-label', 'Nova tarefa para hoje');
   const adicionar = (): void => {
     const antes = loja.app();
@@ -265,7 +258,7 @@ function desenharHabitos(zona: HTMLElement, ctx: Contexto): void {
   trocar(
     zona,
     lista.length === 0
-      ? vazio('Nenhum hábito agendado para hoje.', link('habitos', 'Ver hábitos', 'botao botao-secundario'))
+      ? vazio('Nenhum hábito hoje', link('habitos', 'Ver hábitos', 'botao botao-secundario'))
       : h('ul', { class: 'lista' }, ...lista.map((x) => linhaDeHabito(x, ctx))),
   );
 }
@@ -277,7 +270,7 @@ function desenharAgenda(zona: HTMLElement, ctx: Contexto): void {
   trocar(
     zona,
     itens.length === 0
-      ? h('p', { class: 'secundario' }, 'Nada na agenda hoje. ', link('agenda', 'Abrir agenda'))
+      ? h('p', { class: 'secundario' }, 'Nada na agenda ', link('agenda', 'Abrir agenda'))
       : h(
           'ul',
           { class: 'lista' },
@@ -307,7 +300,7 @@ function desenharMetas(zona: HTMLElement, ctx: Contexto): void {
   trocar(
     zona,
     metas.length === 0
-      ? h('p', { class: 'secundario' }, 'Sem metas para esta semana. ', link('metas', 'Definir metas'))
+      ? h('p', { class: 'secundario' }, 'Sem metas ', link('metas', 'Definir metas'))
       : h(
           'ul',
           { class: 'lista' },

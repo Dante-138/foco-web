@@ -27,7 +27,7 @@ function secaoLeitura(secao: SecaoVisao): HTMLElement {
     { class: 'cartao visao-secao' },
     h('h2', { class: 'cartao-titulo' }, secao.titulo),
     secao.itens.length === 0
-      ? h('p', { class: 'secundario' }, 'Sem itens.')
+      ? h('p', { class: 'secundario' }, 'Sem itens')
       : h('ul', { class: 'visao-itens' }, ...secao.itens.map((item) => h('li', {}, item))),
   );
 }
@@ -243,7 +243,7 @@ class TelaVisao {
     if (this.editando) corpo = this.edicao(visao);
     else if (vazia) {
       corpo = vazio(
-        'Sua visão ainda está em branco. Escreva a frase, a direção e as seções, ou importe do app pela Ponte.',
+        'Visão em branco',
         h(
           'div',
           { class: 'linha-acoes visao-vazio-acoes' },
@@ -260,7 +260,7 @@ class TelaVisao {
         ),
       );
     } else corpo = leitura(visao);
-    trocar(this.raiz, cabecalhoTela('Visão', 'Quem você quer ser e para onde está indo.', acao), corpo);
+    trocar(this.raiz, cabecalhoTela('Visão', undefined, acao), corpo);
     if (this.foco !== null) {
       this.raiz.querySelector<HTMLElement>(`[data-foco="${CSS.escape(this.foco)}"]`)?.focus();
       this.foco = null;

@@ -60,7 +60,7 @@ export function capturarRetorno(): string | null {
   if (!valor) return `O Google não liberou o acesso (${parametros.get('error') ?? 'cancelado'}).`;
   const duracao = Number(parametros.get('expires_in') ?? '3600');
   localStorage.setItem(CHAVE_TOKEN, JSON.stringify({ valor, expira: Date.now() + duracao * 1000 }));
-  return 'Conta Google conectada.';
+  return 'Conta conectada';
 }
 
 async function pedido(token: string, url: string, opcoes: RequestInit = {}): Promise<Response> {

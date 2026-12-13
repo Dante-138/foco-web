@@ -49,10 +49,10 @@ Conferido no app (`esquema.js` e `mesclar.js`), nas duas pontas:
 
 ## v1: backup em texto (funciona hoje)
 
-- **App para o site:** no app, Ajustes > Backup > Copiar; no site, "Ponte com o app" > Trazer
+- **App para o site:** no app, Ajustes > Dados > Copiar dados; no site, "Ponte com o app" > Trazer
   do app > colar > Trazer. Troca os dados do app no site (com Desfazer).
 - **Site para o app:** no site, "Levar para o app" > Copiar para o app (ou Baixar arquivo); no
-  app, Ajustes > Restaurar > colar.
+  app, Ajustes > Dados > Restaurar dados > colar.
 - **Backup completo do site:** arquivo `foco-web-backup` com `app` e `web`, cada parte
   opcional. Importar troca só as partes presentes.
 

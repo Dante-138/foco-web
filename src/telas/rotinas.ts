@@ -115,7 +115,7 @@ function listaDeRotinas(tela: Tela): HTMLElement {
   const estado = loja.app();
   const aberta = rotinaAberta(estado);
   const doDia = rotinaDoDia(estado, tela.ctx.hoje());
-  if (estado.rotinas.length === 0) return h('div', { class: 'rot-lista' }, vazio('Nenhuma rotina ainda.'));
+  if (estado.rotinas.length === 0) return h('div', { class: 'rot-lista' }, vazio('Nenhuma rotina'));
   return h(
     'ul',
     { class: 'rot-lista lista', attrs: { 'aria-label': 'Rotinas' } },
@@ -200,7 +200,7 @@ function execucao(tela: Tela, rotina: Rotina): HTMLElement {
   const { total, feitos, percentual } = progressoDoDia(estado, rotina.id, tela.ctx.hoje());
   if (rotina.itens.length === 0) {
     return vazio(
-      'Esta rotina ainda não tem itens.',
+      'Rotina sem itens',
       botao(
         'Adicionar itens',
         () => {
@@ -400,11 +400,11 @@ function edicao(tela: Tela, rotina: Rotina): HTMLElement {
       { class: 'campo' },
       h('span', { class: 'campo-rotulo' }, 'Abre sozinha em'),
       seletorDeDias(tela, rotina),
-      h('small', { class: 'campo-dica' }, 'Cada dia da semana fica com uma rotina só.'),
+      h('small', { class: 'campo-dica' }, 'Cada dia tem uma rotina só.'),
     ),
     h('h3', { class: 'rot-secao' }, 'Itens'),
     rotina.itens.length === 0
-      ? h('p', { class: 'secundario' }, 'Sem itens. Escreva abaixo e tecle Enter.')
+      ? h('p', { class: 'secundario' }, 'Sem itens')
       : h('ul', { class: 'lista rot-edicao-lista' }, ...rotina.itens.map((i, n) => linhaDeEdicao(tela, rotina, i, n))),
     formularioDeNovoItem(tela, rotina),
     h('div', { class: 'linha-acoes' }, botao('Excluir rotina', excluir, { variante: 'perigo', icone: 'lixo' })),
@@ -418,7 +418,7 @@ function painel(tela: Tela): HTMLElement {
   const rotina = rotinaAberta(estado);
   if (!rotina) {
     return vazio(
-      'Crie a primeira rotina para montar o seu checklist do dia.',
+      'Nenhuma rotina aberta',
       botao(
         'Nova rotina',
         () => {
@@ -478,7 +478,7 @@ export const montar: MontarTela = (raiz, ctx) => {
     raiz,
     cabecalhoTela(
       'Rotinas',
-      'Checklists do dia, com horários, seções e vínculo com os hábitos',
+      undefined,
       botao(
         'Nova rotina',
         () => {
