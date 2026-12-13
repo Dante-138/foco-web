@@ -270,7 +270,7 @@ function desenharAgenda(zona: HTMLElement, ctx: Contexto): void {
   trocar(
     zona,
     itens.length === 0
-      ? h('p', { class: 'secundario' }, 'Nada na agenda ', link('agenda', 'Abrir agenda'))
+      ? h('p', { class: 'secundario' }, 'Nada na agenda · ', link('agenda', 'Abrir agenda'))
       : h(
           'ul',
           { class: 'lista' },
@@ -300,7 +300,7 @@ function desenharMetas(zona: HTMLElement, ctx: Contexto): void {
   trocar(
     zona,
     metas.length === 0
-      ? h('p', { class: 'secundario' }, 'Sem metas ', link('metas', 'Definir metas'))
+      ? h('p', { class: 'secundario' }, 'Sem metas · ', link('metas', 'Definir metas'))
       : h(
           'ul',
           { class: 'lista' },

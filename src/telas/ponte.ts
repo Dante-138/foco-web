@@ -88,7 +88,7 @@ function cartaoLevar(): HTMLElement {
   const texto = (): string => gerarBackupApp(loja.app());
   return cartao(
     'Levar para o app',
-    h('p', { class: 'secundario' }, 'No app: Ajustes > Dados > Restaurar dados.'),
+    h('p', { class: 'secundario' }, 'No app: Ajustes > Dados > Colar para restaurar.'),
     h('p', { class: 'ponte-resumo' }, textoResumo(loja.app())),
     h(
       'div',

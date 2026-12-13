@@ -28,6 +28,12 @@ test('abre na tela Hoje com a data do dia na lateral', async ({ page }) => {
   await expect(page.locator('.nav-item[aria-current]')).toHaveAttribute('data-rota', 'hoje');
 });
 
+test('na tela Hoje vazia, um ponto médio separa o texto do atalho', async ({ page }) => {
+  const tela = page.locator('.tela');
+  await expect(tela).toContainText('Nada na agenda · Abrir agenda');
+  await expect(tela).toContainText('Sem metas · Definir metas');
+});
+
 test('mostra a versão e o commit do build', async ({ page }) => {
   await expect(page.locator('.lateral-versao')).toHaveText(/^v\d+\.\d+\.\d+ · ([0-9a-f]{7}|local)$/);
 });
@@ -1017,7 +1023,7 @@ test('a ponte cita o caminho atual dos Ajustes do app', async ({ page }) => {
   await page.goto('./#ponte');
   const tela = page.locator('.tela');
   await expect(tela).toContainText('No app: Ajustes > Dados > Copiar dados. Cole aqui.');
-  await expect(tela).toContainText('No app: Ajustes > Dados > Restaurar dados.');
+  await expect(tela).toContainText('No app: Ajustes > Dados > Colar para restaurar.');
   await expect(tela).not.toContainText('Ajustes > Backup');
   await expect(tela).not.toContainText('Ajustes > Restaurar');
 });
