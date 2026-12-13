@@ -22,8 +22,8 @@ import {
   type HabitoDoDia,
 } from '../nucleo/painel.ts';
 import { emQuanto, marcarItem } from '../nucleo/rotinas.ts';
-import { concluirTarefa, desfazerConclusao, rotuloPrazo, tarefaPorId } from '../nucleo/tarefas.ts';
-import { LISTA_IDEIAS, LISTA_PROBLEMAS, criarTarefaComum, listaDeTarefas } from '../nucleo/fluxo.ts';
+import { LIMITE_NOTAS, concluirTarefa, desfazerConclusao, rotuloPrazo, tarefaPorId } from '../nucleo/tarefas.ts';
+import { LISTA_IDEIAS, LISTA_PROBLEMAS, SEM_LISTA_DE_TAREFAS, capturar, listaDeTarefas } from '../nucleo/fluxo.ts';
 import { diaLocalDe, instanteLocal } from '../servicos/alarmes.ts';
 import { aviso, cartao, chip, entrada, marcador, vazio } from '../ui/componentes.ts';
 import { comLargura, h, trocar } from '../ui/dom.ts';
@@ -188,13 +188,14 @@ function desenharTarefas(zona: HTMLElement, ctx: Contexto): void {
 function adicionarRapido(ctx: Contexto): HTMLElement {
   const titulo = entrada('', { placeholder: 'Tarefa para hoje' });
   titulo.setAttribute('aria-label', 'Nova tarefa para hoje');
+  titulo.maxLength = LIMITE_NOTAS;
   const adicionar = (): void => {
     const antes = loja.app();
     loja.mudarApp((e) =>
-      criarTarefaComum(e, { id: ctx.gerarId(), titulo: titulo.value, prazo: ctx.hoje() }, ctx.agora()),
+      capturar(e, { id: ctx.gerarId(), texto: titulo.value, agora: ctx.agora(), prazo: ctx.hoje() }),
     );
     if (loja.app() !== antes) titulo.value = '';
-    else if (titulo.value.trim() !== '' && !listaDeTarefas(antes)) aviso('Falta uma lista de tarefas');
+    else if (titulo.value.trim() !== '' && !listaDeTarefas(antes)) aviso(SEM_LISTA_DE_TAREFAS);
     titulo.focus();
   };
   titulo.addEventListener('keydown', (ev) => {

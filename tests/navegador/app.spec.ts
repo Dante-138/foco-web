@@ -657,14 +657,21 @@ test('sem lista comum, a tela avisa a causa, mantém o texto e não cria tarefa 
   await expect(avisoNaTela).toHaveText(faltaLista);
   await expect(rapido).toHaveValue('Tarefa de hoje sem lista');
 
-  // Paleta: diz a causa em vez de dizer que criou.
+  // Paleta: diz a causa dentro dela, fica aberta e mantém o texto.
   await captura.fill('Problema que troca o aviso');
   await page.getByRole('button', { name: 'Problema', exact: true }).click();
   await expect(avisoNaTela).toHaveText('Problema anotado');
   await page.keyboard.press('Control+k');
-  await page.getByRole('textbox', { name: 'Buscar ou criar' }).fill('h Tarefa da paleta sem lista');
+  const paleta = page.getByRole('textbox', { name: 'Buscar ou criar' });
+  await paleta.fill('h Tarefa da paleta sem lista');
   await page.keyboard.press('Enter');
-  await expect(avisoNaTela).toHaveText(faltaLista);
+  await expect(folhasAbertas(page).getByRole('heading', { name: 'Buscar ou criar' })).toBeVisible();
+  await expect(paleta).toHaveValue('h Tarefa da paleta sem lista');
+  await expect(paleta).toBeFocused();
+  await expect(folhasAbertas(page).getByRole('status')).toHaveText(faltaLista);
+  await expect(page.locator('.aviso', { hasText: faltaLista })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(folhasAbertas(page)).toHaveCount(0);
 
   // Nada caiu nas listas reservadas nem nas tarefas de hoje.
   await expect(caixa(page, 'Ideias').locator('li')).toHaveCount(2);
@@ -676,7 +683,16 @@ test('sem lista comum, a tela avisa a causa, mantém o texto e não cria tarefa 
 
 // O que os testes do fluxo leem do que o site guardou (só os campos conferidos).
 interface Salvo {
-  tarefas: { id: string; listaId: string; feita: boolean; repeticao: { cada: number; unidade: string } | null }[];
+  tarefas: {
+    id: string;
+    listaId: string;
+    titulo: string;
+    notas: string;
+    prazo: string | null;
+    estrela: boolean;
+    feita: boolean;
+    repeticao: { cada: number; unidade: string } | null;
+  }[];
   habitos: { id: string; nome: string }[];
   registros: Record<string, Record<string, unknown>>;
   rotinas: { id: string; itens: { id: string; texto: string; habitoId: string | null }[] }[];
@@ -885,6 +901,117 @@ test('Virar tarefa sem lista comum avisa por cima da folha, sem Desfazer, e a id
   await esperarSalvo(page, (e) => e.tarefas.length === 1);
   expect((await salvo(page)).tarefas.map((t) => [t.id, t.listaId])).toEqual([['t1', 'ideias']]);
   await expect(page.getByText('Ideia solta', { exact: true })).toBeVisible();
+});
+
+// ------------------------------------------------- tarefa criada de texto digitado
+
+const TEXTO_LONGO = 'abcde '.repeat(60).trim();
+const TITULO_DO_TEXTO_LONGO = 'abcde '.repeat(33).trim();
+
+// A única tarefa guardada, depois de o site gravar.
+async function tarefaGuardada(page: Page): Promise<Salvo['tarefas'][number] | undefined> {
+  await esperarSalvo(page, (e) => e.tarefas.length === 1);
+  return (await salvo(page)).tarefas[0];
+}
+
+test('a tela Hoje não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Nova tarefa para hoje' });
+  await expect(campo).toHaveAttribute('maxlength', '2000');
+  await campo.fill(TEXTO_LONGO);
+  await campo.press('Enter');
+  await expect(campo).toHaveValue('');
+  expect(await tarefaGuardada(page)).toMatchObject({
+    titulo: TITULO_DO_TEXTO_LONGO,
+    notas: TEXTO_LONGO,
+    prazo: '2026-12-11',
+  });
+});
+
+test('a paleta não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  const campo = page.getByRole('textbox', { name: 'Buscar ou criar' });
+  await campo.fill(`h ${TEXTO_LONGO}`);
+  await expect(campo).toHaveAttribute('maxlength', '2000');
+  await page.keyboard.press('Enter');
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  expect(await tarefaGuardada(page)).toMatchObject({
+    titulo: TITULO_DO_TEXTO_LONGO,
+    notas: TEXTO_LONGO,
+    prazo: '2026-12-11',
+  });
+});
+
+test('a tela Tarefas não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {
+  await page.goto('./#tarefas');
+  const campo = page.getByRole('textbox', { name: 'Título da nova tarefa' });
+  await expect(campo).toHaveAttribute('maxlength', '2000');
+  await campo.fill(TEXTO_LONGO);
+  await campo.press('Enter');
+  await expect(campo).toHaveValue('');
+  expect(await tarefaGuardada(page)).toMatchObject({
+    titulo: TITULO_DO_TEXTO_LONGO,
+    notas: TEXTO_LONGO,
+    prazo: null,
+  });
+});
+
+const comEstrela = (page: Page) =>
+  page.locator('.lista-item', { has: page.locator('.lista-nome', { hasText: /^Com estrela$/ }) });
+
+test('na visão Com estrela, a tarefa nasce na lista comum e com estrela, não em Ideias', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [{ id: 'ideias', nome: 'Ideias' }, ...LISTAS],
+    },
+    './#tarefas',
+  );
+  await comEstrela(page).click();
+  const campo = page.getByRole('textbox', { name: 'Título da nova tarefa' });
+  await campo.fill('Ligar para o banco');
+  await campo.press('Enter');
+  await expect(campo).toHaveValue('');
+  expect(await tarefaGuardada(page)).toMatchObject({ titulo: 'Ligar para o banco', listaId: 'l1', estrela: true });
+});
+
+test('na visão Com estrela sem lista comum, a tela avisa a causa e mantém o texto', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [{ id: 'ideias', nome: 'Ideias' }],
+      tarefas: [{ id: 't1', listaId: 'ideias', titulo: 'Ideia solta' }],
+    },
+    './#tarefas',
+  );
+  await comEstrela(page).click();
+  await semAviso(page);
+  const campo = page.getByRole('textbox', { name: 'Título da nova tarefa' });
+  await campo.fill('Tarefa sem lista');
+  await campo.press('Enter');
+  await expect(page.locator('.aviso')).toHaveText('Falta uma lista de tarefas');
+  await expect(campo).toHaveValue('Tarefa sem lista');
+  await esperarSalvo(page, (e) => e.tarefas.length === 1);
+  expect((await salvo(page)).tarefas.map((t) => [t.id, t.listaId])).toEqual([['t1', 'ideias']]);
+});
+
+test('Virar tarefa no Painel sem lista comum avisa a causa, sem Desfazer, e a ideia fica na caixa', async ({
+  page,
+}) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [{ id: 'ideias', nome: 'Ideias' }],
+      tarefas: [{ id: 't1', listaId: 'ideias', titulo: 'Ideia solta' }],
+    },
+    './#hoje',
+  );
+  await semAviso(page);
+  await caixa(page, 'Ideias').getByRole('button', { name: 'Virar tarefa' }).click();
+  await expect(page.locator('.aviso')).toHaveText('Falta uma lista de tarefas');
+  await expect(page.locator('.aviso').getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+  await expect(caixa(page, 'Ideias').getByText('Ideia solta')).toBeVisible();
+  await esperarSalvo(page, (e) => e.tarefas.length === 1);
+  expect((await salvo(page)).tarefas.map((t) => [t.id, t.listaId])).toEqual([['t1', 'ideias']]);
 });
 
 const HABITO = { id: 'h1', nome: 'Beber água' };
