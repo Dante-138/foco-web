@@ -620,6 +620,22 @@ describe('estadoAppVazio e resumoApp', () => {
     });
     expect(resumoApp(estado)).toEqual({ rotinas: 2, habitos: 3, registros: 3, listas: 2, tarefas: 4 });
   });
+
+  test('resumo: sem alarme, a chave alarmes não existe', () => {
+    const resumo = resumoApp(sanear({ gruposDeAlarme: [{ id: 'g1' }] }).estado);
+    expect(resumo).toEqual({ rotinas: 0, habitos: 0, registros: 0, listas: 1, tarefas: 0 });
+    expect(Object.keys(resumo)).not.toContain('alarmes');
+  });
+
+  test('resumo: com alarme, traz a quantidade de alarmes do app', () => {
+    const itens = [
+      { id: 'a1', hora: '06:00' },
+      { id: 'a2', hora: '07:00' },
+      { id: 'a3', hora: 'x' },
+    ];
+    const resumo = resumoApp(sanear({ alarmes: itens }).estado);
+    expect(resumo).toEqual({ rotinas: 0, habitos: 0, registros: 0, listas: 1, tarefas: 0, alarmes: 2 });
+  });
 });
 
 describe('lerBackupApp', () => {

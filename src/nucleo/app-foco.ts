@@ -392,14 +392,16 @@ export function planoApp(estado: EstadoApp): Record<string, unknown> {
 
 export const gerarBackupApp = (estado: EstadoApp): string => JSON.stringify(planoApp(estado));
 
+// As quantidades da ponte. `alarmes` (os do app) só aparece quando há algum.
 export function resumoApp(
   estado: EstadoApp,
-): Record<'rotinas' | 'habitos' | 'registros' | 'listas' | 'tarefas', number> {
+): Record<'rotinas' | 'habitos' | 'registros' | 'listas' | 'tarefas', number> & { alarmes?: number } {
   return {
     rotinas: estado.rotinas.length,
     habitos: estado.habitos.length,
     registros: Object.values(estado.registros).reduce((n, porDia) => n + Object.keys(porDia).length, 0),
     listas: estado.listas.length,
     tarefas: estado.tarefas.length,
+    ...(estado.alarmes.length > 0 ? { alarmes: estado.alarmes.length } : {}),
   };
 }

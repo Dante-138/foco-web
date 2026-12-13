@@ -881,6 +881,8 @@ interface Salvo {
   habitos: { id: string; nome: string }[];
   registros: Record<string, Record<string, unknown>>;
   rotinas: { id: string; itens: { id: string; texto: string; habitoId: string | null }[] }[];
+  gruposDeAlarme: { id: string; nome: string; ligado: boolean }[];
+  alarmes: { id: string; grupoId: string | null; rotulo: string; hora: string; dias: number[] }[];
 }
 
 // Troca os dados do app pelo backup dado, pela tela da ponte, e volta para a tela pedida.
@@ -929,6 +931,27 @@ async function salvo(page: Page): Promise<Salvo> {
   if (!guardado) throw new Error('o site ainda não guardou nada');
   return guardado;
 }
+
+test('a ponte traz uma cópia v12 do app com um grupo e um alarme, e mostra o resumo', async ({ page }) => {
+  await page.goto('./#ponte');
+  const backup = JSON.stringify({
+    versao: 12,
+    listas: [{ id: 'l1', nome: 'Casa' }],
+    gruposDeAlarme: [{ id: 'g1', nome: 'Facul', ligado: true }],
+    alarmes: [{ id: 'a1', grupoId: 'g1', rotulo: 'Aula', hora: '06:30', dias: [1, 3], data: null, ligado: true }],
+  });
+  await page.getByLabel('Backup do app').fill(backup);
+  await page.getByRole('button', { name: 'Trazer' }).click();
+  await page.getByRole('button', { name: 'Trocar' }).click();
+  await expect(page.locator('.cartao', { hasText: 'Trazer do app' }).locator('.ponte-resultado')).toHaveText(
+    'Importado.',
+  );
+  await expect(page.locator('.ponte-resumo')).toContainText('1 alarmes do celular');
+  await esperarSalvo(page, (e) => e.alarmes.length === 1);
+  const guardado = await salvo(page);
+  expect(guardado.gruposDeAlarme).toEqual([{ id: 'g1', nome: 'Facul', ligado: true }]);
+  expect(guardado.alarmes).toMatchObject([{ id: 'a1', grupoId: 'g1', rotulo: 'Aula', hora: '06:30', dias: [1, 3] }]);
+});
 
 // O aviso fica no corpo da página, atrás de qualquer folha aberta: "visível" não olha o que está
 // por cima, então confere o que se vê no centro dele.
