@@ -73,6 +73,10 @@ No site (`src/nucleo/entrada.ts`):
   prioridade: a entrada que vier junto é descartada.
 - Atalhos do ícone: Capturar (`./?nova=ideia`), Tarefas (`./#tarefas`), Hábitos (`./#habitos`)
   e Notas (`./#notas`).
+- Com o site instalado, o texto compartilhado não sai do aparelho: o service worker pede a página
+  ao servidor sem a busca do endereço, e a página só manda a origem como referência. Antes de o
+  service worker assumir (primeira visita numa aba), um endereço digitado com `?texto=` chega ao
+  servidor como qualquer endereço.
 
 ## v1: backup em texto (funciona hoje)
 
