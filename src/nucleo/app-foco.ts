@@ -8,6 +8,7 @@
 
 import type { DataIso, Hora } from './datas.ts';
 import { ehDataIso, ehHora } from './datas.ts';
+import { por } from './objeto.ts';
 
 export const VERSAO_APP = 11;
 export const NOME_LISTA_PADRAO = 'Minhas tarefas';
@@ -222,7 +223,7 @@ function mapaPorDia<T>(valor: unknown, aceitar: (v: unknown) => v is T): Record<
     if (!ehObjeto(porDia)) continue;
     const limpo: Record<DataIso, T> = {};
     for (const [dia, v] of Object.entries(porDia)) if (ehDataIso(dia) && aceitar(v)) limpo[dia] = v;
-    saida[habitoId] = limpo;
+    por(saida, habitoId, limpo);
   }
   return saida;
 }
@@ -237,7 +238,12 @@ function marcas(valor: unknown): EstadoApp['marcasRotina'] {
   const bruto = valor['porRotina'];
   if (ehObjeto(bruto)) {
     for (const [id, ids] of Object.entries(bruto)) {
-      if (Array.isArray(ids)) porRotina[id] = ids.filter((x): x is string => typeof x === 'string');
+      if (!Array.isArray(ids)) continue;
+      por(
+        porRotina,
+        id,
+        ids.filter((x): x is string => typeof x === 'string'),
+      );
     }
   }
   return { data: dataOuNula(valor['data']), porRotina };
@@ -277,7 +283,7 @@ export function sanearApp(bruto: unknown, gerarId: () => string): { estado: Esta
   const primeira = listas[0].id;
   const listaAtiva = b['listaAtiva'] === 'estrela' ? 'estrela' : (dentre(b['listaAtiva'], idsListas) ?? primeira);
   const extras: Record<string, unknown> = {};
-  for (const [chave, valor] of Object.entries(b)) if (!CAMPOS.includes(chave)) extras[chave] = valor;
+  for (const [chave, valor] of Object.entries(b)) if (!CAMPOS.includes(chave)) por(extras, chave, valor);
   const habitos = comId(b['habitos'], 'hábitos', avisos).map(comoHabito);
   const idsHabitos = new Set(habitos.map((h) => h.id));
   const rotinas = comId(b['rotinas'], 'rotinas', avisos).map((r) => comoRotina(r, idsHabitos, avisos));

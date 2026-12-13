@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { novoId } from '../../src/nucleo/ids.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -257,6 +257,81 @@ test('a ponte importa notas do Keep, conta erros, desfaz e reimporta sem duplica
   await expect(resultado).toHaveText('Importado: 0 novas, 2 atualizadas, 0 ignoradas, 2 com erro.');
   await notas();
   await expect(cartoes).toHaveCount(2);
+});
+
+function cartaoBackup(page: Page) {
+  return page.locator('.cartao', { hasText: 'Backup completo do site' });
+}
+
+test('importar backup recusa arquivo acima do teto sem abrir folha e limpa o campo', async ({ page }) => {
+  await page.goto('./#ponte');
+  const campo = page.getByLabel('Arquivo de backup');
+  await campo.setInputFiles({
+    name: 'grande.json',
+    mimeType: 'application/json',
+    buffer: Buffer.alloc(20 * 1024 * 1024 + 1, ' '),
+  });
+  await expect(cartaoBackup(page).locator('.ponte-resultado')).toHaveText(
+    'Arquivo grande demais para um backup do Foco.',
+  );
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await expect(campo).toHaveValue('');
+});
+
+test('importar backup com arquivo vazio diz que o arquivo está vazio', async ({ page }) => {
+  await page.goto('./#ponte');
+  const campo = page.getByLabel('Arquivo de backup');
+  await campo.setInputFiles(arquivoKeep('vazio.json', ''));
+  await expect(cartaoBackup(page).locator('.ponte-resultado')).toHaveText('O arquivo está vazio.');
+  await expect(folhasAbertas(page)).toHaveCount(0);
+  await expect(campo).toHaveValue('');
+});
+
+test('importar backup pequeno e válido pergunta, e o mesmo arquivo pergunta de novo depois de cancelar', async ({
+  page,
+}) => {
+  await page.goto('./#ponte');
+  const campo = page.getByLabel('Arquivo de backup');
+  const backup = arquivoKeep(
+    'backup.json',
+    JSON.stringify({
+      formato: 'foco-web-backup',
+      versao: 1,
+      exportadoEm: 1_700_000_000_000,
+      app: { versao: 11, listas: [{ id: 'l1', nome: 'Casa' }], tarefas: [], habitos: [], rotinas: [] },
+    }),
+  );
+  for (const vez of [1, 2]) {
+    await campo.setInputFiles(backup);
+    await expect(folhasAbertas(page).getByText('Trocar os dados do app por este backup?')).toBeVisible();
+    await folhasAbertas(page).getByRole('button', { name: 'Cancelar' }).click();
+    await expect(folhasAbertas(page), `vez ${String(vez)}`).toHaveCount(0);
+  }
+});
+
+test('a lista de sugestões de etiqueta tem id válido numa nota importada do Keep', async ({ page }) => {
+  await page.goto('./#ponte');
+  await page.getByLabel('Arquivos do Google Keep').setInputFiles(
+    arquivoKeep(
+      'Minha nota.json',
+      JSON.stringify({
+        title: 'Nota de demonstração',
+        textContent: 'texto',
+        createdTimestampUsec: 1_700_000_000_000_000,
+      }),
+    ),
+  );
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(page.locator('.cartao', { hasText: 'Importar do Google Keep' }).locator('.ponte-resultado')).toHaveText(
+    'Importado: 1 novas, 0 atualizadas, 0 ignoradas.',
+  );
+  await page.goto('./#notas');
+  await page.getByLabel('Nota de demonstração').click();
+  const campo = folhasAbertas(page).getByLabel('Nova etiqueta');
+  await expect(campo).toBeVisible();
+  const lista = await campo.getAttribute('list');
+  expect(lista).toMatch(/^[A-Za-z0-9_-]+$/);
+  await expect(folhasAbertas(page).locator(`datalist[id="${lista ?? ''}"]`)).toHaveCount(1);
 });
 
 test('os dados ficam guardados depois de recarregar', async ({ page }) => {
@@ -524,6 +599,116 @@ test('a captura anota ideia e problema em listas do app, que aparecem na tela Ta
   await page.goto('./#tarefas');
   await expect(page.locator('.lista-nome', { hasText: /^Ideias$/ })).toHaveCount(1);
   await expect(page.locator('.lista-nome', { hasText: /^Problemas$/ })).toHaveCount(1);
+});
+
+const DA_CAIXA = [
+  { lista: 'ideias', nome: 'Ideias', caixa: 'Ideias', link: 'Ver todas as ideias', texto: 'Ideia' },
+  { lista: 'problemas', nome: 'Problemas', caixa: 'Problemas', link: 'Ver todos os problemas', texto: 'Problema' },
+];
+
+const tarefasReservadas = (lista: string, texto: string, quantas: number) =>
+  Array.from({ length: quantas }, (_, n) => ({
+    id: `${lista}-${String(n + 1)}`,
+    listaId: lista,
+    titulo: `${texto} ${String(n + 1)}`,
+    criadaEm: 1_700_000_000_000 + n,
+  }));
+
+for (const dados of DA_CAIXA) {
+  test(`com 8 em ${dados.nome}, a caixa mostra 6, diz "e mais 2" e o link abre a lista inteira`, async ({ page }) => {
+    await trazerDoApp(
+      page,
+      {
+        listas: [...LISTAS, { id: dados.lista, nome: dados.nome }],
+        tarefas: tarefasReservadas(dados.lista, dados.texto, 8),
+        habitos: [],
+        rotinas: [],
+      },
+      './#hoje',
+    );
+    const cartaoCaixa = caixa(page, dados.caixa);
+    await expect(cartaoCaixa.locator('li')).toHaveCount(6);
+    await expect(cartaoCaixa.getByText('e mais 2', { exact: true })).toBeVisible();
+    await cartaoCaixa.getByRole('link', { name: dados.link }).click();
+    await expect(page).toHaveURL(/#tarefas$/);
+    await expect(page.locator('.lista-item.ativa .lista-nome')).toHaveText(dados.nome);
+    await expect(page.locator('.tela li.tarefa')).toHaveCount(8);
+  });
+}
+
+test('com 6 ideias, a caixa não diz "e mais" nem mostra o link', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    {
+      listas: [...LISTAS, { id: 'ideias', nome: 'Ideias' }],
+      tarefas: tarefasReservadas('ideias', 'Ideia', 6),
+      habitos: [],
+      rotinas: [],
+    },
+    './#hoje',
+  );
+  const cartaoCaixa = caixa(page, 'Ideias');
+  await expect(cartaoCaixa.locator('li')).toHaveCount(6);
+  await expect(cartaoCaixa.getByText(/e mais/)).toHaveCount(0);
+  await expect(cartaoCaixa.getByRole('link')).toHaveCount(0);
+});
+
+test('o rodapé da folha da tarefa a 360 px: Concluir ocupa a linha de baixo, inteira', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await trazerDoApp(
+    page,
+    { listas: LISTAS, tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Pagar a conta' }], habitos: [], rotinas: [] },
+    './#tarefas',
+  );
+  await page.getByRole('button', { name: /Pagar a conta/ }).click();
+  const folha = folhasAbertas(page);
+  await expect(folha).toHaveCount(1);
+  const caixas = async () => {
+    const medir = async (alvo: Locator) => {
+      const retangulo = await alvo.boundingBox();
+      if (!retangulo) throw new Error('sem caixa para medir');
+      return retangulo;
+    };
+    return {
+      folha: await medir(folha),
+      rodape: await medir(folha.locator('.tarefas-rodape')),
+      excluir: await medir(folha.getByRole('button', { name: 'Excluir', exact: true })),
+      estrela: await medir(folha.getByRole('button', { name: 'Marcar com estrela' })),
+      concluir: await medir(folha.getByRole('button', { name: 'Concluir', exact: true })),
+    };
+  };
+  const m = await caixas();
+  // (a) Excluir e a estrela na mesma linha.
+  expect(Math.abs(m.excluir.y - m.estrela.y)).toBeLessThanOrEqual(1);
+  // (b) Concluir abaixo dos dois.
+  expect(m.concluir.y).toBeGreaterThanOrEqual(Math.max(m.excluir.y, m.estrela.y) + m.excluir.height - 1);
+  // (c) Concluir com a largura do rodapé.
+  expect(Math.abs(m.concluir.width - m.rodape.width)).toBeLessThanOrEqual(1);
+  // (d) Nenhum dos três passa da borda da folha.
+  const borda = m.folha.x + m.folha.width;
+  for (const b of [m.excluir, m.estrela, m.concluir]) {
+    expect(b.x).toBeGreaterThanOrEqual(m.folha.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(borda + 1);
+  }
+});
+
+test('o rodapé da folha da tarefa na largura padrão continua com os três botões em uma linha', async ({ page }) => {
+  await trazerDoApp(
+    page,
+    { listas: LISTAS, tarefas: [{ id: 't1', listaId: 'l1', titulo: 'Pagar a conta' }], habitos: [], rotinas: [] },
+    './#tarefas',
+  );
+  await page.getByRole('button', { name: /Pagar a conta/ }).click();
+  const folha = folhasAbertas(page);
+  await expect(folha).toHaveCount(1);
+  const ys = await Promise.all(
+    ['Excluir', 'Marcar com estrela', 'Concluir'].map(async (nome) => {
+      const retangulo = await folha.getByRole('button', { name: nome, exact: true }).boundingBox();
+      if (!retangulo) throw new Error('sem caixa para medir');
+      return retangulo.y;
+    }),
+  );
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(1);
 });
 
 test('o botão Tarefa não perde texto longo: o título cabe e o texto inteiro vai para as notas', async ({ page }) => {
@@ -1067,7 +1252,7 @@ test('Pôr na rotina com duas rotinas pergunta qual e põe só na escolhida', as
   await abrirHabito(page);
   await folhasAbertas(page).getByRole('button', { name: 'Pôr na rotina' }).click();
   const escolha = page.getByRole('dialog', { name: 'Pôr na rotina' });
-  await expect(escolha.locator('.hab-rotinas').getByRole('button')).toHaveText(['Manhã', 'Tarde']);
+  await expect(escolha.locator('.fluxo-escolhas').getByRole('button')).toHaveText(['Manhã', 'Tarde']);
   await escolha.getByRole('button', { name: 'Tarde' }).click();
   await expect(folhasAbertas(page)).toHaveCount(0);
   await avisoPorCima(page, 'Posto na rotina');

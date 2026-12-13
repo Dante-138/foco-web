@@ -12,6 +12,8 @@
 // Cada pedaço tem um carimbo (ms da última mudança). Pedaço apagado fica só com o carimbo (a
 // lápide). Na junção, por caminho, vence o carimbo mais novo.
 
+import { por } from './objeto.ts';
+
 export interface Esquema {
   colecoes: readonly string[];
   mapas: readonly string[];
@@ -168,11 +170,6 @@ function emOrdem(porId: Map<string, unknown>, ordem: unknown): unknown[] {
   const naOrdem = new Set(ids);
   const fora = [...porId.keys()].filter((id) => !naOrdem.has(id)).sort();
   return [...ids, ...fora].map((id) => porId.get(id));
-}
-
-// Grava um campo com nome de fora como propriedade própria (até "__proto__"), sem tocar no protótipo.
-function por(objeto: Bruto, chave: string, valor: unknown): void {
-  Object.defineProperty(objeto, chave, { value: valor, enumerable: true, writable: true, configurable: true });
 }
 
 const comId = (valor: unknown, id: string): unknown => (ehObjeto(valor) ? { ...valor, id } : valor);

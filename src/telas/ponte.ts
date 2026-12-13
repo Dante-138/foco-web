@@ -4,7 +4,7 @@
 
 import './ponte.css';
 import { lerBackupApp, gerarBackupApp, resumoApp, type EstadoApp } from '../nucleo/app-foco.ts';
-import { MENSAGEM_MOTIVO, gerarBackupSite, lerBackupSite } from '../nucleo/backup-site.ts';
+import { MENSAGEM_MOTIVO, gerarBackupSite, lerArquivoBackup, lerBackupSite } from '../nucleo/backup-site.ts';
 import { juntarNotasKeep, lerArquivoKeep, textoResumoKeep, type ArquivoKeep } from '../nucleo/importar-keep.ts';
 import { loja } from '../dados/loja.ts';
 import { armazenamentoPersistente } from '../dados/armazem.ts';
@@ -137,8 +137,13 @@ function cartaoBackup(ctx: Contexto): HTMLElement {
   arquivo.addEventListener('change', () => {
     const escolhido = arquivo.files?.[0];
     if (!escolhido) return;
-    void escolhido.text().then((conteudo) => {
-      aplicarBackupSite(conteudo, ctx, saida);
+    void lerArquivoBackup(escolhido.size, () => escolhido.text()).then((lido) => {
+      if (lido.ok) {
+        aplicarBackupSite(lido.conteudo, ctx, saida);
+      } else {
+        mensagens.backup = MENSAGEM_MOTIVO[lido.motivo];
+        saida.textContent = mensagens.backup;
+      }
       arquivo.value = '';
     });
   });

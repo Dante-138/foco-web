@@ -7,9 +7,12 @@ import {
   type Rotina,
   type Tarefa,
 } from '../../src/nucleo/app-foco.ts';
+import { abertasDaLista } from '../../src/nucleo/fluxo.ts';
 import {
+  LIMITE_CAIXA_PAINEL,
   agendaDoDia,
   agoraDaRotina,
+  caixaDoPainel,
   fechamentoDoDia,
   fraseDaVisao,
   habitosDoDia,
@@ -117,6 +120,65 @@ describe('tarefasDoDia', () => {
 
   it('estado vazio', () => {
     expect(tarefasDoDia(base(), HOJE)).toEqual({ itens: [], total: 0, atrasadas: 0, deHoje: 0 });
+  });
+});
+
+describe('caixaDoPainel', () => {
+  const ideias = (n: number): Tarefa[] =>
+    Array.from({ length: n }, (_, i) => tarefa(`i${String(i)}`, null, { listaId: 'ideias', criadaEm: 100 + i }));
+  const comIdeias = (n: number): EstadoApp => ({ ...base(), tarefas: ideias(n) });
+
+  it('o limite padrão é 6', () => {
+    expect(LIMITE_CAIXA_PAINEL).toBe(6);
+  });
+
+  it('caixa vazia', () => {
+    expect(caixaDoPainel(base(), 'ideias')).toEqual({ itens: [], total: 0 });
+  });
+
+  it('com exatamente o limite, o total é o número de itens', () => {
+    const r = caixaDoPainel(comIdeias(6), 'ideias');
+    expect(r.itens).toHaveLength(6);
+    expect(r.total).toBe(6);
+  });
+
+  it('com o limite mais um, sobra uma fora', () => {
+    const r = caixaDoPainel(comIdeias(7), 'ideias');
+    expect(r.itens).toHaveLength(6);
+    expect(r.total).toBe(7);
+  });
+
+  it('com 9 abertas, os 6 itens são os 6 primeiros de abertasDaLista e o total é 9', () => {
+    const app = comIdeias(9);
+    const r = caixaDoPainel(app, 'ideias');
+    expect(r.itens.map((t) => t.id)).toEqual(
+      abertasDaLista(app, 'ideias')
+        .slice(0, 6)
+        .map((t) => t.id),
+    );
+    expect(r.itens.map((t) => t.id)).toEqual(['i8', 'i7', 'i6', 'i5', 'i4', 'i3']);
+    expect(r.total).toBe(9);
+  });
+
+  it('tarefa feita e tarefa de outra lista não contam', () => {
+    const app: EstadoApp = {
+      ...base(),
+      tarefas: [
+        tarefa('aberta', null, { listaId: 'problemas' }),
+        tarefa('feita', null, { listaId: 'problemas', feita: true }),
+        tarefa('outra-lista', null, { listaId: 'ideias' }),
+        tarefa('comum', null),
+      ],
+    };
+    const r = caixaDoPainel(app, 'problemas');
+    expect(r.itens.map((t) => t.id)).toEqual(['aberta']);
+    expect(r.total).toBe(1);
+  });
+
+  it('o limite passado na chamada vale', () => {
+    const r = caixaDoPainel(comIdeias(5), 'ideias', 2);
+    expect(r.itens.map((t) => t.id)).toEqual(['i4', 'i3']);
+    expect(r.total).toBe(5);
   });
 });
 

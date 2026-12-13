@@ -349,6 +349,12 @@ a {
   margin-top: 12px;
 }
 
+/* As escolhas do "Pôr na rotina": um botão por rotina, um embaixo do outro. */
+.fluxo-escolhas {
+  display: grid;
+  gap: 8px;
+}
+
 /* ------------------------------------------------------- blocos e grades */
 
 .grade {

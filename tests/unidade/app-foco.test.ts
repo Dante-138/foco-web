@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import {
   COR_HABITO_PADRAO,
   CORES_APP,
@@ -530,6 +530,58 @@ describe('sanearApp: registros, notas e pausas', () => {
   test('pausas: datas invertidas viram o intervalo em ordem, como no app', () => {
     const { estado } = sanear({ pausas: [{ id: 'p', nome: 'Feriado', de: '2026-12-26', ate: '2026-12-24' }] });
     expect(estado.pausas).toEqual([{ id: 'p', nome: 'Feriado', de: '2026-12-24', ate: '2026-12-26' }]);
+  });
+});
+
+// A entrada vem de JSON.parse: um literal `{ __proto__: ... }` no teste trocaria o protótipo em vez
+// de criar o campo, como faz o arquivo de verdade.
+describe('sanearApp: chave "__proto__" vinda de fora', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(Object.prototype, '2026-01-01');
+    Reflect.deleteProperty(Object.prototype, '0');
+    Reflect.deleteProperty(Object.prototype, 'marcadosNoFim');
+  });
+
+  const dono = (mapa: object): unknown => Object.getOwnPropertyDescriptor(mapa, '__proto__')?.value;
+
+  test('registros: o dono "__proto__" fica como campo comum e não vira o protótipo do mapa', () => {
+    const { estado } = sanear(JSON.parse('{"registros":{"__proto__":{"2026-01-01":"feito"},"h1":{"2026-01-02":3}}}'));
+    expect(Object.getPrototypeOf(estado.registros)).toBe(Object.prototype);
+    expect(Object.hasOwn(estado.registros, '__proto__')).toBe(true);
+    expect(dono(estado.registros)).toEqual({ '2026-01-01': 'feito' });
+    expect(estado.registros['2026-01-01']).toBeUndefined();
+    expect(estado.registros['h1']).toEqual({ '2026-01-02': 3 });
+  });
+
+  test('notasHabito: o mesmo vale para o outro mapa por dia', () => {
+    const { estado } = sanear(JSON.parse('{"notasHabito":{"__proto__":{"2026-01-01":"nota"}}}'));
+    expect(Object.getPrototypeOf(estado.notasHabito)).toBe(Object.prototype);
+    expect(dono(estado.notasHabito)).toEqual({ '2026-01-01': 'nota' });
+    expect(estado.notasHabito['2026-01-01']).toBeUndefined();
+  });
+
+  test('marcasRotina.porRotina: a rotina "__proto__" fica como campo comum', () => {
+    const { estado } = sanear(JSON.parse('{"marcasRotina":{"data":"2026-01-01","porRotina":{"__proto__":["a"]}}}'));
+    const { porRotina } = estado.marcasRotina;
+    expect(Object.getPrototypeOf(porRotina)).toBe(Object.prototype);
+    expect(Object.hasOwn(porRotina, '__proto__')).toBe(true);
+    expect(dono(porRotina)).toEqual(['a']);
+    expect(porRotina['0']).toBeUndefined();
+  });
+
+  test('campo desconhecido "__proto__" na raiz não empresta as chaves dele a extras', () => {
+    const { estado } = sanear(JSON.parse('{"__proto__":{"marcadosNoFim":false}}'));
+    expect(estado.extras['marcadosNoFim']).toBeUndefined();
+    expect(Object.getPrototypeOf(estado.extras)).toBe(Object.prototype);
+    expect(dono(estado.extras)).toEqual({ marcadosNoFim: false });
+    expect(Object.hasOwn(Object.prototype, 'marcadosNoFim')).toBe(false);
+  });
+
+  test('campo "__proto__" nulo na raiz não tira o protótipo de extras', () => {
+    const { estado } = sanear(JSON.parse('{"__proto__":null}'));
+    expect(Object.getPrototypeOf(estado.extras)).toBe(Object.prototype);
+    expect(Object.hasOwn(estado.extras, '__proto__')).toBe(true);
+    expect(dono(estado.extras)).toBe(null);
   });
 });
 

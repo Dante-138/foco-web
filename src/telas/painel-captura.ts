@@ -6,7 +6,6 @@ import {
   LISTA_IDEIAS,
   LISTA_PROBLEMAS,
   SEM_LISTA_DE_TAREFAS,
-  abertasDaLista,
   capturar,
   listaDeTarefas,
   type ListaReservada,
@@ -15,17 +14,17 @@ import {
   LIMITE_NOTAS,
   concluirTarefa,
   desfazerConclusao,
+  escolherVisao,
   tarefaPorId,
   type OpcoesConclusao,
 } from '../nucleo/tarefas.ts';
 import type { Tarefa } from '../nucleo/app-foco.ts';
+import { caixaDoPainel } from '../nucleo/painel.ts';
 import { loja } from '../dados/loja.ts';
 import { aviso, botao } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
 import { virarTarefaDaIdeia } from './fluxo-acoes.ts';
 import type { Contexto } from './tipos.ts';
-
-const LINHAS_POR_CAIXA = 6;
 
 type Destino = ListaReservada | 'tarefa';
 
@@ -126,11 +125,37 @@ function linhaDaCaixa(tarefa: Tarefa, ctx: Contexto): HTMLElement {
 }
 
 export function desenharCaixa(zona: HTMLElement, ctx: Contexto, lista: ListaReservada): void {
-  const tarefas = abertasDaLista(loja.app(), lista).slice(0, LINHAS_POR_CAIXA);
-  if (tarefas.length === 0) {
+  const { itens, total } = caixaDoPainel(loja.app(), lista);
+  if (itens.length === 0) {
     const texto = lista === LISTA_PROBLEMAS ? 'Nenhum problema' : 'Nenhuma ideia';
     trocar(zona, h('p', { class: 'secundario' }, texto));
     return;
   }
-  trocar(zona, h('ul', { class: 'lista' }, ...tarefas.map((t) => linhaDaCaixa(t, ctx))));
+  const restantes = total - itens.length;
+  trocar(
+    zona,
+    h('ul', { class: 'lista' }, ...itens.map((t) => linhaDaCaixa(t, ctx))),
+    restantes > 0 ? h('p', { class: 'secundario' }, `e mais ${String(restantes)}`) : null,
+    restantes > 0 ? linkVerTodas(lista) : null,
+  );
+}
+
+// Abre a lista reservada na tela Tarefas: o clique escolhe a visão e o href leva até lá.
+function linkVerTodas(lista: ListaReservada): HTMLAnchorElement {
+  return h(
+    'a',
+    {
+      class: 'hoje-link caixa-ver-todas',
+      attrs: {
+        href: '#tarefas',
+        'aria-label': lista === LISTA_PROBLEMAS ? 'Ver todos os problemas' : 'Ver todas as ideias',
+      },
+      on: {
+        click: () => {
+          loja.mudarApp((e) => escolherVisao(e, lista));
+        },
+      },
+    },
+    'Ver todas',
+  );
 }

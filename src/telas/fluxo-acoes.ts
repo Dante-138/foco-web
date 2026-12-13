@@ -77,7 +77,7 @@ export function porHabitoNaRotina(habito: Habito, fechar: () => void, ctx: Conte
       corpo,
       h(
         'div',
-        { class: 'hab-rotinas' },
+        { class: 'fluxo-escolhas' },
         ...rotinas.map((rotina) =>
           botao(rotina.nome, () => {
             fecharEscolha();
