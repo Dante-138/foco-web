@@ -9,8 +9,10 @@
 
 import { estadoDeLogin, lerVolta } from '../nucleo/login-google.ts';
 
-// Preenchido quando o cliente OAuth do Google existir (ver docs/PONTE.md).
-const CONFIG: { clienteId: string } = { clienteId: '' };
+// Cliente OAuth do tipo Web do projeto Foco no Google Cloud (ver docs/PONTE.md).
+const CONFIG: { clienteId: string } = {
+  clienteId: '364362852689-i92kijeapvnm3i67lprd687jfv3etkpo.apps.googleusercontent.com',
+};
 export const CLIENTE_ID = CONFIG.clienteId;
 
 const ESCOPOS = 'https://www.googleapis.com/auth/drive.appdata';
