@@ -23,7 +23,7 @@ conversam pela ponte (ver `docs/PONTE.md`).
 
 Dois estados, ambos na loja:
 
-- `loja.app()`: formato do app Foco v11 (`src/nucleo/app-foco.ts`): rotinas, hábitos,
+- `loja.app()`: formato do app Foco v12 (`src/nucleo/app-foco.ts`): rotinas, hábitos,
   registros, listas e tarefas. Vai e volta para o celular pela ponte.
 - `loja.web()`: o que só o site tem (`src/nucleo/web.ts`): notas, eventos, diário, metas,
   revisões, alarmes, sessões de foco e visão.
@@ -44,7 +44,7 @@ muta o que recebeu): `loja.mudarApp((e) => concluirTarefa(e, id, ctx.agora()))`.
   fica em `src/telas/<tela>.css`, importado pela tela, usando só `var(--...)` do tema.
 - Ao mudar a loja, a tela redesenha as listas, não o formulário que tem foco.
 - Nenhuma dependência nova sem decisão do dono.
-- Formato do app (v11): ao criar ou mudar tarefa, hábito ou rotina, preencha todos os campos do
+- Formato do app (v12): ao criar ou mudar tarefa, hábito ou rotina, preencha todos os campos do
   tipo em `app-foco.ts`. A referência do comportamento é o próprio app, em
   `C:/dev/foco` (só leitura): `git -C C:/dev/foco show origin/main:www/js/nucleo/<arquivo>.js`.
 

@@ -1,4 +1,4 @@
-// Backup completo do site: os dados do app (formato v11) e os do site num arquivo só.
+// Backup completo do site: os dados do app (formato v12) e os do site num arquivo só.
 // Cada parte é opcional: importar um arquivo só com "web" (por exemplo, a visão inicial)
 // troca só os dados do site e mantém os do app.
 

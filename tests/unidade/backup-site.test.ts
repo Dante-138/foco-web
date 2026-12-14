@@ -84,6 +84,28 @@ describe('lerBackupSite', () => {
     expect(lerBackupSite(semVersao, gerarId)).toEqual({ ok: true, app: null, web: estadoWebVazio() });
   });
 
+  it('a parte do app em v12 é aceita, com grupos e alarmes; em v13 é recusada', () => {
+    const grupos = [{ id: 'g1', nome: 'Facul', ligado: true }];
+    const alarmes = [{ id: 'a1', grupoId: 'g1', rotulo: 'Aula', hora: '06:30', dias: [1], data: null, ligado: true }];
+    const com = (versao: number): string =>
+      JSON.stringify({
+        formato: FORMATO_BACKUP_SITE,
+        versao: 1,
+        app: { versao, listas: [{ id: 'l1', nome: 'A' }], gruposDeAlarme: grupos, alarmes },
+      });
+    const lido = lerBackupSite(com(12), gerarId);
+    expect(lido).toMatchObject({ ok: true, app: { versao: 12, gruposDeAlarme: grupos, alarmes }, web: null });
+    expect(lerBackupSite(com(13), gerarId)).toEqual({ ok: false, motivo: 'versao-mais-nova' });
+  });
+
+  it('a parte do app em v11, sem as chaves novas, é aceita e sai em v12', () => {
+    const v11 = `{"formato":"${FORMATO_BACKUP_SITE}","app":{"versao":11,"listas":[{"id":"l1","nome":"A"}]}}`;
+    expect(lerBackupSite(v11, gerarId)).toMatchObject({
+      ok: true,
+      app: { versao: 12, gruposDeAlarme: [], alarmes: [] },
+    });
+  });
+
   it('lê o formato gravado como foco-web-backup', () => {
     const lido = lerBackupSite('{"formato":"foco-web-backup","web":{"notas":[]}}', gerarId);
     expect(lido).toEqual({ ok: true, app: null, web: estadoWebVazio() });

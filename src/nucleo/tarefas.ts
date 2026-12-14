@@ -1,4 +1,4 @@
-// Tarefas e listas sobre o formato do app Foco v11. Funções puras: recebem o estado e
+// Tarefas e listas sobre o formato do app Foco v12. Funções puras: recebem o estado e
 // devolvem um estado novo (o mesmo objeto quando nada muda). Hoje, agora e ids chegam por
 // parâmetro. A semântica de repetição, subtarefas e prazos segue o app (repeticao.js,
 // subtarefas.js, prazos.js).

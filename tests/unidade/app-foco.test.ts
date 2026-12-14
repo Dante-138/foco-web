@@ -7,6 +7,7 @@ import {
   estadoAppVazio,
   gerarBackupApp,
   lerBackupApp,
+  planoApp,
   resumoApp,
   sanearApp,
 } from '../../src/nucleo/app-foco.ts';
@@ -17,8 +18,8 @@ const comLista = (extra: Record<string, unknown>) => ({ listas: [{ id: 'l1', nom
 const AVISO = (nome: string) => `${nome}: item sem id válido ou repetido, ignorado`;
 
 describe('constantes', () => {
-  test('valores do formato v11', () => {
-    expect(VERSAO_APP).toBe(11);
+  test('valores do formato v12', () => {
+    expect(VERSAO_APP).toBe(12);
     expect(NOME_LISTA_PADRAO).toBe('Minhas tarefas');
     expect(COR_HABITO_PADRAO).toBe('azul');
     expect(CORES_APP).toEqual(['amarelo', 'laranja', 'vermelho', 'rosa', 'lilas', 'azul', 'ciano', 'verde', 'neutro']);
@@ -30,7 +31,7 @@ describe('sanearApp: entrada e coleções', () => {
     const { estado, avisos } = sanear(entrada);
     expect(avisos).toEqual([]);
     expect(estado).toEqual({
-      versao: 11,
+      versao: 12,
       rotinas: [],
       rotinaAtiva: null,
       rotinaDoDiaEm: null,
@@ -42,6 +43,8 @@ describe('sanearApp: entrada e coleções', () => {
       listas: [{ id: 'id-novo', nome: 'Minhas tarefas' }],
       listaAtiva: 'id-novo',
       tarefas: [],
+      gruposDeAlarme: [],
+      alarmes: [],
       extras: {},
     });
   });
@@ -97,12 +100,16 @@ describe('sanearApp: entrada e coleções', () => {
       pausas: lixo,
       tarefas: [{ id: 't', subtarefas: lixo }, ...lixo],
       listas: [{ id: 'l' }, ...lixo],
+      gruposDeAlarme: lixo,
+      alarmes: lixo,
     });
     expect(avisos).toEqual([
       AVISO('listas'),
       AVISO('hábitos'),
       AVISO('rotinas'),
       AVISO('itens de rotina'),
+      AVISO('grupos de alarme'),
+      AVISO('alarmes'),
       AVISO('pausas'),
       AVISO('tarefas'),
       AVISO('subtarefas'),
@@ -590,7 +597,7 @@ describe('estadoAppVazio e resumoApp', () => {
     const e = estadoAppVazio(() => 'abc');
     expect(e.listas).toEqual([{ id: 'abc', nome: 'Minhas tarefas' }]);
     expect(e.listaAtiva).toBe('abc');
-    expect(e.versao).toBe(11);
+    expect(e.versao).toBe(12);
     expect(resumoApp(e)).toEqual({ rotinas: 0, habitos: 0, registros: 0, listas: 1, tarefas: 0 });
   });
 
@@ -612,6 +619,22 @@ describe('estadoAppVazio e resumoApp', () => {
       tarefas: [{ id: 't1' }, { id: 't2' }, { id: 't3' }, { id: 't4' }],
     });
     expect(resumoApp(estado)).toEqual({ rotinas: 2, habitos: 3, registros: 3, listas: 2, tarefas: 4 });
+  });
+
+  test('resumo: sem alarme, a chave alarmes não existe', () => {
+    const resumo = resumoApp(sanear({ gruposDeAlarme: [{ id: 'g1' }] }).estado);
+    expect(resumo).toEqual({ rotinas: 0, habitos: 0, registros: 0, listas: 1, tarefas: 0 });
+    expect(Object.keys(resumo)).not.toContain('alarmes');
+  });
+
+  test('resumo: com alarme, traz a quantidade de alarmes do app', () => {
+    const itens = [
+      { id: 'a1', hora: '06:00' },
+      { id: 'a2', hora: '07:00' },
+      { id: 'a3', hora: 'x' },
+    ];
+    const resumo = resumoApp(sanear({ alarmes: itens }).estado);
+    expect(resumo).toEqual({ rotinas: 0, habitos: 0, registros: 0, listas: 1, tarefas: 0, alarmes: 2 });
   });
 });
 
@@ -636,12 +659,12 @@ describe('lerBackupApp', () => {
   );
 
   test('versão mais nova é recusada', () => {
-    expect(lerBackupApp('{"versao":12,"tarefas":[]}', gerar)).toEqual({ ok: false, motivo: 'versao-mais-nova' });
+    expect(lerBackupApp('{"versao":13,"tarefas":[]}', gerar)).toEqual({ ok: false, motivo: 'versao-mais-nova' });
     expect(lerBackupApp('{"versao":99,"habitos":[]}', gerar)).toEqual({ ok: false, motivo: 'versao-mais-nova' });
   });
 
   test('versão igual, menor, ausente ou de tipo errado é aceita', () => {
-    for (const versao of ['11', '10', '1', '"12"', 'null']) {
+    for (const versao of ['12', '11', '10', '1', '"13"', 'null']) {
       expect(lerBackupApp(`{"versao":${versao},"tarefas":[]}`, gerar).ok).toBe(true);
     }
     expect(lerBackupApp('{"tarefas":[]}', gerar).ok).toBe(true);
@@ -717,13 +740,257 @@ describe('gerarBackupApp', () => {
       aba: 'habitos',
       ordemTarefas: ['t1'],
       lembretes: { x: [1, 2] },
-      versao: 11,
+      versao: 12,
     });
     expect(JSON.parse(texto)).not.toHaveProperty('extras');
   });
 
   test('o estado vence um extra de mesmo nome', () => {
     const estado = { ...estadoAppVazio(gerar), extras: { versao: 3, tarefas: 'x' } };
-    expect(JSON.parse(gerarBackupApp(estado))).toMatchObject({ versao: 11, tarefas: [] });
+    expect(JSON.parse(gerarBackupApp(estado))).toMatchObject({ versao: 12, tarefas: [] });
+  });
+});
+
+// O contrato do formato v12 (alarmes com grupos), casos 1 a 12 e 14. O caso 13 (cortar o texto) é
+// só do app: o site não corta, como nos outros textos.
+describe('sanearApp: alarmes com grupos', () => {
+  const grupo = { id: 'g1', nome: 'Facul', ligado: true };
+  const alarme = { id: 'a1', grupoId: 'g1', rotulo: 'Aula', hora: '06:30', dias: [1, 3], data: null, ligado: true };
+  const alarmes = (...itens: unknown[]) => sanear({ gruposDeAlarme: [grupo], alarmes: itens }).estado.alarmes;
+
+  test('1: sem as chaves, as duas listas nascem vazias', () => {
+    const { estado, avisos } = sanear({});
+    expect(estado.gruposDeAlarme).toEqual([]);
+    expect(estado.alarmes).toEqual([]);
+    expect(avisos).toEqual([]);
+  });
+
+  test.each([
+    ['texto', {}],
+    [{}, 'x'],
+    [null, 3],
+    [[], []],
+  ])('2: chave que não é lista (%j, %j) vira lista vazia', (grupos, itens) => {
+    const { estado, avisos } = sanear({ gruposDeAlarme: grupos, alarmes: itens });
+    expect(estado.gruposDeAlarme).toEqual([]);
+    expect(estado.alarmes).toEqual([]);
+    expect(avisos).toEqual([]);
+  });
+
+  test('3: grupo válido sai igual e na ordem que veio', () => {
+    const outro = { id: 'g0', nome: 'Trabalho', ligado: false };
+    expect(sanear({ gruposDeAlarme: [grupo, outro] }).estado.gruposDeAlarme).toEqual([grupo, outro]);
+  });
+
+  test('3: nome do grupo não é cortado nem aparado, e vazio vira Grupo', () => {
+    const longo = `  ${'x'.repeat(40)}  `;
+    const lidos = sanear({
+      gruposDeAlarme: [{ id: 'a', nome: longo }, { id: 'b', nome: '' }, { id: 'c' }, { id: 'd', nome: 7 }],
+    }).estado.gruposDeAlarme;
+    expect(lidos.map((g) => g.nome)).toEqual([longo, 'Grupo', 'Grupo', 'Grupo']);
+  });
+
+  test('3: campo a mais no grupo não é guardado', () => {
+    const { estado } = sanear({ gruposDeAlarme: [{ ...grupo, cor: 'azul' }] });
+    expect(estado.gruposDeAlarme).toEqual([grupo]);
+  });
+
+  test.each([undefined, null, 0, 'false', 1, 'x', []])('4: grupo com ligado %j vale true', (ligado) => {
+    expect(sanear({ gruposDeAlarme: [{ id: 'g', nome: 'N', ligado }] }).estado.gruposDeAlarme[0]?.ligado).toBe(true);
+  });
+
+  test('4: grupo com ligado false vale false', () => {
+    expect(sanear({ gruposDeAlarme: [{ id: 'g', nome: 'N', ligado: false }] }).estado.gruposDeAlarme[0]?.ligado).toBe(
+      false,
+    );
+  });
+
+  test('5: dois grupos com o mesmo id: fica o primeiro, com aviso', () => {
+    const { estado, avisos } = sanear({
+      gruposDeAlarme: [
+        { id: 'g', nome: 'Primeiro' },
+        { id: 'g', nome: 'Segundo' },
+      ],
+    });
+    expect(estado.gruposDeAlarme).toEqual([{ id: 'g', nome: 'Primeiro', ligado: true }]);
+    expect(avisos).toEqual([AVISO('grupos de alarme')]);
+  });
+
+  test.each([undefined, null, 5, '', {}])('grupo com id %j é descartado', (id) => {
+    const { estado, avisos } = sanear({ gruposDeAlarme: [{ id, nome: 'N' }, 'x'] });
+    expect(estado.gruposDeAlarme).toEqual([]);
+    expect(avisos).toEqual([AVISO('grupos de alarme'), AVISO('grupos de alarme')]);
+  });
+
+  test('alarme válido sai igual e na ordem que veio', () => {
+    const uma = { id: 'a2', grupoId: null, rotulo: '', hora: '23:59', dias: [], data: '2026-12-14', ligado: false };
+    expect(alarmes(alarme, uma)).toEqual([alarme, uma]);
+  });
+
+  test('alarme: campo a mais não é guardado; rótulo não é cortado nem aparado', () => {
+    const rotulo = `  ${'y'.repeat(50)}  `;
+    expect(alarmes({ ...alarme, rotulo, som: 'x' })).toEqual([{ ...alarme, rotulo }]);
+  });
+
+  test.each([undefined, null, 5, {}])('alarme com rótulo %j fica com rótulo vazio', (rotulo) => {
+    expect(alarmes({ ...alarme, rotulo })[0]?.rotulo).toBe('');
+  });
+
+  test.each(['6:00', '24:00', '', undefined, '12:60', '12:5', '12:30:00', 630, null])(
+    '6: alarme com hora %j é descartado, com aviso',
+    (hora) => {
+      const { estado, avisos } = sanear({ alarmes: [{ id: 'a', hora }] });
+      expect(estado.alarmes).toEqual([]);
+      expect(avisos).toEqual(['alarmes: hora inválida, alarme ignorado']);
+    },
+  );
+
+  test.each(['00:00', '23:59', '09:05'])('6: hora %s é aceita', (hora) => {
+    expect(alarmes({ id: 'a', hora })[0]?.hora).toBe(hora);
+  });
+
+  test.each([
+    ['grupo que não existe', 'g9'],
+    ['valor que não é texto', 7],
+    ['nulo', null],
+    ['ausente', undefined],
+    ['lista', ['g1']],
+  ])('7: grupoId de %s vira null', (_nome, grupoId) => {
+    expect(alarmes({ ...alarme, grupoId })[0]?.grupoId).toBeNull();
+  });
+
+  test('7: grupoId de grupo descartado vira null; o de grupo que ficou se mantém', () => {
+    const { estado } = sanear({
+      gruposDeAlarme: [{ id: 'g1', nome: 'A' }, { nome: 'sem id' }, { id: 'g1', nome: 'repetido' }, { id: 'g3' }],
+      alarmes: [
+        { id: 'a1', hora: '06:00', grupoId: 'g1' },
+        { id: 'a2', hora: '06:00', grupoId: 'g3' },
+        { id: 'a3', hora: '06:00', grupoId: 'sem id' },
+      ],
+    });
+    expect(estado.alarmes.map((a) => a.grupoId)).toEqual(['g1', 'g3', null]);
+  });
+
+  test('7: o grupo é julgado antes do alarme, mesmo se a chave dos alarmes vier primeiro', () => {
+    const bruto: unknown = JSON.parse(
+      '{"alarmes":[{"id":"a","hora":"06:00","grupoId":"g"}],"gruposDeAlarme":[{"id":"g"}]}',
+    );
+    expect(sanear(bruto).estado.alarmes[0]?.grupoId).toBe('g');
+  });
+
+  test('8: dias ficam só inteiros de 0 a 6, sem repetir e em ordem', () => {
+    expect(alarmes({ ...alarme, dias: [5, 1, 1, 9, '2', 3.5] })[0]?.dias).toEqual([1, 5]);
+    expect(alarmes({ ...alarme, dias: [6, 0, -1, 7, 4, 4] })[0]?.dias).toEqual([0, 4, 6]);
+  });
+
+  test.each(['seg', null, undefined, 3, { 0: 1 }])('8: dias %j que não é lista vira lista vazia', (dias) => {
+    expect(alarmes({ ...alarme, dias })[0]?.dias).toEqual([]);
+  });
+
+  test('8: lista de dias vazia continua vazia (não vira todos os dias)', () => {
+    expect(alarmes({ ...alarme, dias: [], data: '2026-12-14' })[0]?.dias).toEqual([]);
+    expect(alarmes({ ...alarme, dias: [9, 'x'] })[0]?.dias).toEqual([]);
+  });
+
+  test('9: com dias, a data vira null', () => {
+    expect(alarmes({ ...alarme, dias: [1], data: '2026-12-14' })[0]?.data).toBeNull();
+  });
+
+  test('10: sem dias, a data real fica; data inexistente, vazia ou ausente vira null', () => {
+    const data = (valor: unknown) => alarmes({ ...alarme, dias: [], data: valor })[0]?.data;
+    expect(data('2026-12-14')).toBe('2026-12-14');
+    for (const ruim of ['2026-02-30', '', undefined, null, 20261214, '14/12/2026']) expect(data(ruim)).toBeNull();
+  });
+
+  test.each([undefined, null, 0, 'false', 1, 'x'])('11: alarme com ligado %j vale true', (ligado) => {
+    expect(alarmes({ ...alarme, ligado })[0]?.ligado).toBe(true);
+  });
+
+  test('11: alarme com ligado false vale false; o grupo desligado não muda o ligado do alarme', () => {
+    const { estado } = sanear({
+      gruposDeAlarme: [{ id: 'g1', nome: 'A', ligado: false }],
+      alarmes: [alarme, { ...alarme, id: 'a2', ligado: false }],
+    });
+    expect(estado.alarmes.map((a) => a.ligado)).toEqual([true, false]);
+  });
+
+  test('12: sanearApp(planoApp(estado)) devolve o mesmo estado', () => {
+    const { estado } = sanear({
+      aba: 'x',
+      gruposDeAlarme: [grupo, { id: 'g2', nome: '', ligado: false }],
+      alarmes: [
+        alarme,
+        { id: 'a2', grupoId: 'g9', hora: '07:00', dias: [], data: '2026-12-14' },
+        { id: 'a3', hora: 'x' },
+      ],
+    });
+    expect(sanear(planoApp(estado)).estado).toEqual(estado);
+    expect(estado.extras).toEqual({ aba: 'x' });
+  });
+
+  test('14: o id repetido é julgado antes da hora: os dois alarmes somem', () => {
+    const { estado, avisos } = sanear({
+      alarmes: [
+        { id: 'a', hora: 'x' },
+        { id: 'a', hora: '06:00' },
+      ],
+    });
+    expect(estado.alarmes).toEqual([]);
+    expect(avisos).toEqual([AVISO('alarmes'), 'alarmes: hora inválida, alarme ignorado']);
+  });
+
+  test('alarme sem id válido é descartado antes de olhar a hora', () => {
+    const { estado, avisos } = sanear({ alarmes: [{ hora: '06:00' }, { id: '', hora: '06:00' }, 'x'] });
+    expect(estado.alarmes).toEqual([]);
+    expect(avisos).toEqual([AVISO('alarmes'), AVISO('alarmes'), AVISO('alarmes')]);
+  });
+
+  test('as duas chaves não caem em extras', () => {
+    expect(sanear({ gruposDeAlarme: [grupo], alarmes: [alarme] }).estado.extras).toEqual({});
+  });
+});
+
+describe('lerBackupApp: alarmes com grupos', () => {
+  const grupos = [
+    { id: 'g1', nome: 'Facul', ligado: true },
+    { id: 'g2', nome: 'Trabalho', ligado: false },
+  ];
+  const itens = [
+    { id: 'a1', grupoId: 'g1', rotulo: 'Aula', hora: '06:30', dias: [1, 3], data: null, ligado: true },
+    { id: 'a2', grupoId: 'g2', rotulo: '', hora: '08:00', dias: [], data: '2026-12-14', ligado: false },
+    { id: 'a3', grupoId: null, rotulo: 'Solto', hora: '23:59', dias: [0, 6], data: null, ligado: true },
+  ];
+
+  test('cópia v11, sem as chaves novas, é aceita: listas vazias e estado em v12', () => {
+    const r = lerBackupApp('{"versao":11,"listas":[{"id":"l1","nome":"A"}],"tarefas":[]}', gerar);
+    expect(r).toMatchObject({ ok: true, avisos: [], estado: { versao: 12, gruposDeAlarme: [], alarmes: [] } });
+  });
+
+  test('cópia v12 é aceita e traz as duas listas', () => {
+    const texto = JSON.stringify({
+      versao: 12,
+      listas: [{ id: 'l1', nome: 'A' }],
+      gruposDeAlarme: grupos,
+      alarmes: itens,
+    });
+    const r = lerBackupApp(texto, gerar);
+    expect(r).toMatchObject({ ok: true, avisos: [], estado: { versao: 12, gruposDeAlarme: grupos, alarmes: itens } });
+  });
+
+  test('cópia v13 é recusada', () => {
+    const texto = JSON.stringify({ versao: 13, listas: [], gruposDeAlarme: grupos, alarmes: itens });
+    expect(lerBackupApp(texto, gerar)).toEqual({ ok: false, motivo: 'versao-mais-nova' });
+  });
+
+  test('ida e volta: o que sai é o que entrou, campo por campo, e nada vai para extras', () => {
+    const entrada = { versao: 12, listas: [{ id: 'l1', nome: 'A' }], gruposDeAlarme: grupos, alarmes: itens };
+    const lida = lerBackupApp(JSON.stringify(entrada), gerar);
+    if (!lida.ok) throw new Error('a cópia v12 devia ser aceita');
+    expect(lida.estado.extras).toEqual({});
+    const saida = JSON.parse(gerarBackupApp(lida.estado)) as Record<string, unknown>;
+    expect(saida['versao']).toBe(12);
+    expect(saida['gruposDeAlarme']).toEqual(grupos);
+    expect(saida['alarmes']).toEqual(itens);
+    expect(lerBackupApp(JSON.stringify(saida), gerar)).toEqual(lida);
   });
 });

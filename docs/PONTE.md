@@ -7,7 +7,7 @@ de formato de qualquer lado entra aqui antes do merge.
 
 | Dado                                                    | Dono       | Formato                                   |
 | ------------------------------------------------------- | ---------- | ----------------------------------------- |
-| Rotinas, hábitos, registros, notas de hábito, pausas,   | app e site | estado do app, versão 11 (`esquema.js` do |
+| Rotinas, hábitos, registros, notas de hábito, pausas,   | app e site | estado do app, versão 12 (`esquema.js` do |
 | listas e tarefas                                        |            | app; `src/nucleo/app-foco.ts` aqui)       |
 | Notas, eventos, diário, metas, revisões, alarmes, foco, | só o site  | `src/nucleo/web.ts`, versão 1             |
 | visão                                                   |            |                                           |
@@ -20,6 +20,23 @@ Regras:
 - O app nunca lê nem escreve os dados que são só do site.
 - Versão do app maior que a do site: o site recusa o backup ("versão mais nova") até ser
   atualizado. Ao subir o formato do app, atualizar `VERSAO_APP` e os tipos aqui.
+- Ao subir o formato do app, o PR do site entra primeiro e o do app depois, no mesmo dia: o site
+  passa a aceitar a versão antiga e a nova. Nesse intervalo, a cópia que o site gera sai na
+  versão nova e um app ainda na antiga a recusa como versão mais nova. Nada se perde, e isso se
+  resolve quando o app atualiza.
+
+## Alarmes com grupos (versão 12)
+
+O estado do app ganha duas coleções: `gruposDeAlarme` (`id`, `nome`, `ligado`) e `alarmes` (`id`,
+`grupoId`, `rotulo`, `hora`, `dias`, `data`, `ligado`). Um alarme toca em `hora` nos `dias` da
+semana (0 a 6, 0 é domingo, como `Date.getDay`); com `dias` vazio é "uma vez" e toca só em `data`.
+Ele só toca quando está ligado, o grupo dele (se tiver) está ligado e, sendo "uma vez", a data e a
+hora ainda não passaram. Ligar ou desligar o grupo não muda o `ligado` dos alarmes. O site guarda,
+junta (cada grupo e cada alarme é um pedaço, como cada tarefa) e devolve; ainda não mostra nem
+edita.
+
+Os alarmes do site (`web.alarmes`, tela "Foco e alarmes") continuam à parte: não se misturam com
+estes.
 
 ## Listas reservadas
 

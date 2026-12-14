@@ -21,6 +21,7 @@ const ROTULOS_RESUMO: Record<string, string> = {
   registros: 'marcações',
   listas: 'listas',
   tarefas: 'tarefas',
+  alarmes: 'alarmes do celular',
 };
 
 // Última mensagem de cada cartão. Fica fora do cartão porque importar redesenha a tela.

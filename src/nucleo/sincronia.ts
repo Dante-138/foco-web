@@ -22,7 +22,7 @@ export interface Esquema {
 }
 
 export const ESQUEMA_APP: Esquema = {
-  colecoes: ['rotinas', 'habitos', 'pausas', 'listas', 'tarefas'],
+  colecoes: ['rotinas', 'habitos', 'pausas', 'listas', 'tarefas', 'gruposDeAlarme', 'alarmes'],
   mapas: ['registros', 'notasHabito'],
   dicionarios: [],
   locais: ['versao', 'aba', 'listaAtiva', 'rotinaAtiva', 'rotinaDoDiaEm'],
