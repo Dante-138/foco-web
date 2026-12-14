@@ -6,6 +6,19 @@ import { expect, test } from './fixtures.ts';
 const CHAVE_LOGIN = 'foco-web:login';
 const CHAVE_TOKEN = 'foco-web:google';
 
+// Com o cliente Google preenchido, o site sincroniza com o Drive logo depois de conectar a conta.
+// Os testes nunca falam com o Google de verdade: aqui o Drive responde sem arquivos e aceita a
+// gravação.
+test.beforeEach(async ({ page }) => {
+  await page.route('https://www.googleapis.com/**', (rota) =>
+    rota.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(rota.request().method() === 'GET' ? { files: [] } : { id: 'arquivo-de-teste' }),
+    }),
+  );
+});
+
 // Põe o estado de login na sessão antes de qualquer script da página rodar.
 async function guardarEstado(page: Page, estado: string): Promise<void> {
   await page.addInitScript(
