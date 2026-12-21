@@ -23,3 +23,8 @@
   height: 1px;
   opacity: 0;
 }
+
+.ponte-entrar {
+  display: grid;
+  gap: 12px;
+}

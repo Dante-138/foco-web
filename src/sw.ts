@@ -12,7 +12,7 @@
 //   o que a pessoa compartilhou não sai do aparelho, e a página lê a busca do endereço dela.
 // - Ativação: apaga caches de outro nome e assume as páginas.
 // - Arquivos com hash (assets/): cópia primeiro. O resto (manifest, favicon, ícones): rede
-//   primeiro, cópia sem internet. Pedidos a outros sites (Google) passam direto.
+//   primeiro, cópia sem internet. Pedidos a outros sites (Firebase) passam direto.
 
 import {
   arquivosDaPagina,

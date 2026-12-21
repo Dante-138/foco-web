@@ -1,5 +1,5 @@
 // Ponte com o app: traz os dados do app Foco (backup em texto), leva de volta para o app e
-// guarda o backup completo do site. A sincronia automática pelo Google Drive vem depois
+// guarda o backup completo do site, e liga a sincronia automática pela conta do Firebase
 // (ver docs/PONTE.md).
 
 import './ponte.css';
@@ -8,11 +8,11 @@ import { MENSAGEM_MOTIVO, gerarBackupSite, lerArquivoBackup, lerBackupSite } fro
 import { juntarNotasKeep, lerArquivoKeep, textoResumoKeep, type ArquivoKeep } from '../nucleo/importar-keep.ts';
 import { loja } from '../dados/loja.ts';
 import { armazenamentoPersistente } from '../dados/armazem.ts';
-import { areaTexto, aviso, botao, cabecalhoTela, cartao, confirmar } from '../ui/componentes.ts';
+import { MENSAGENS } from '../nucleo/firebase.ts';
+import { areaTexto, aviso, botao, cabecalhoTela, cartao, confirmar, entrada } from '../ui/componentes.ts';
 import { h, trocar } from '../ui/dom.ts';
-import { entrar, googleConfigurado, sair, tokenAtual } from '../servicos/google.ts';
-import { assinarSincronia, sincronizar, situacaoDaSincronia } from '../servicos/sincronia.ts';
-import { gravarPendentes } from '../dados/loja.ts';
+import { ErroFirebase, entrar, firebaseConfigurado, sair, sessaoAtual } from '../servicos/firebase.ts';
+import { assinarSincronia, limparErroDaSincronia, sincronizar, situacaoDaSincronia } from '../servicos/sincronia.ts';
 import type { Contexto, MontarTela } from './tipos.ts';
 
 const ROTULOS_RESUMO: Record<string, string> = {
@@ -25,7 +25,7 @@ const ROTULOS_RESUMO: Record<string, string> = {
 };
 
 // Última mensagem de cada cartão. Fica fora do cartão porque importar redesenha a tela.
-const mensagens = { trazer: '', backup: '', keep: '' };
+const mensagens = { trazer: '', backup: '', keep: '', entrar: '' };
 
 function textoResumo(estado: EstadoApp): string {
   return Object.entries(resumoApp(estado))
@@ -226,36 +226,95 @@ function textoSincronia(): string {
   return `Última sincronia às ${hora}. Sincroniza sozinho a cada mudança e a cada 5 minutos.`;
 }
 
-function acoesSincronia(redesenhar: () => void): HTMLElement {
-  if (!googleConfigurado()) {
-    return h('p', { class: 'secundario' }, 'Falta o ID do cliente OAuth do Google para ligar a sincronia.');
-  }
-  if (!tokenAtual()) {
-    return botao(
-      'Entrar com Google',
-      () => {
-        void gravarPendentes().then(entrar);
+function paragrafoDeSituacao(texto: string): HTMLElement {
+  return h('p', { class: 'ponte-resultado', attrs: { role: 'status' } }, texto);
+}
+
+// O que o formulário mostra ao ser desenhado: o erro da última tentativa ou, se a sessão acabou
+// numa rodada, o erro dela.
+function textoInicialDoFormulario(): string {
+  if (mensagens.entrar !== '') return mensagens.entrar;
+  return situacaoDaSincronia().erro ?? '';
+}
+
+// Formulário de entrada. A CSP tem `form-action 'none'`: o envio é tratado aqui, sem navegar.
+// A senha é lida, apagada do campo e só então enviada: nada dela fica na tela nem no estado.
+function formularioDeEntrada(redesenhar: () => void): HTMLElement {
+  const email = entrada('', { tipo: 'email', id: 'firebase-email' });
+  email.setAttribute('autocomplete', 'username');
+  email.required = true;
+  const senha = entrada('', { tipo: 'password', id: 'firebase-senha' });
+  senha.setAttribute('autocomplete', 'current-password');
+  senha.required = true;
+  const resultado = paragrafoDeSituacao(textoInicialDoFormulario());
+  const tentar = async (): Promise<void> => {
+    const endereco = email.value.trim();
+    const segredo = senha.value;
+    senha.value = '';
+    try {
+      await entrar(endereco, segredo);
+      mensagens.entrar = '';
+      limparErroDaSincronia();
+      void sincronizar();
+      redesenhar();
+    } catch (falha) {
+      mensagens.entrar = falha instanceof ErroFirebase ? falha.message : MENSAGENS.semConexao;
+      resultado.textContent = mensagens.entrar;
+    }
+  };
+  return h(
+    'form',
+    {
+      class: 'ponte-entrar',
+      on: {
+        submit: (evento) => {
+          evento.preventDefault();
+          void tentar();
+        },
       },
-      { variante: 'primario' },
-    );
-  }
+    },
+    h('label', { class: 'campo' }, h('span', { class: 'campo-rotulo' }, 'E-mail'), email),
+    h('label', { class: 'campo' }, h('span', { class: 'campo-rotulo' }, 'Senha'), senha),
+    h(
+      'div',
+      { class: 'linha-acoes ponte-esquerda' },
+      botao('Entrar', () => undefined, { variante: 'primario', tipo: 'submit' }),
+    ),
+    resultado,
+  );
+}
+
+function contaConectada(email: string, redesenhar: () => void): HTMLElement {
   return h(
     'div',
-    { class: 'linha-acoes ponte-esquerda' },
-    botao('Sincronizar agora', () => void sincronizar(), { variante: 'primario' }),
-    botao('Sair da conta', () => {
-      sair();
-      redesenhar();
-    }),
+    {},
+    h('p', {}, `Conectado como ${email}`),
+    paragrafoDeSituacao(textoSincronia()),
+    h(
+      'div',
+      { class: 'linha-acoes ponte-esquerda' },
+      botao('Sincronizar agora', () => void sincronizar(), { variante: 'primario' }),
+      botao('Sair', () => {
+        sair();
+        mensagens.entrar = '';
+        limparErroDaSincronia();
+        redesenhar();
+      }),
+    ),
   );
+}
+
+function corpoDaSincronia(redesenhar: () => void): HTMLElement {
+  if (!firebaseConfigurado()) return paragrafoDeSituacao(MENSAGENS.emPreparo);
+  const conta = sessaoAtual();
+  return conta === null ? formularioDeEntrada(redesenhar) : contaConectada(conta.email, redesenhar);
 }
 
 function cartaoSincronia(redesenhar: () => void): HTMLElement {
   return cartao(
-    'Sincronia pelo Google Drive',
-    h('p', { class: 'secundario' }, 'Numa pasta do seu Drive que só o Foco vê.'),
-    h('p', { class: 'ponte-resultado', attrs: { 'aria-live': 'polite' } }, textoSincronia()),
-    acoesSincronia(redesenhar),
+    'Sincronia',
+    h('p', { class: 'secundario' }, 'Os mesmos dados do app Foco, guardados na sua conta do Firebase.'),
+    corpoDaSincronia(redesenhar),
   );
 }
 
@@ -277,7 +336,7 @@ function cartaoSituacao(): HTMLElement {
       `Site: ${String(web.notas.length)} notas · ${String(web.eventos.length)} eventos · ${String(dias)} dias no diário · ${String(web.metas.length)} metas · ${String(web.alarmes.length)} alarmes`,
     ),
     armazenamento,
-    h('p', { class: 'secundario' }, 'Sincronia automática pelo Google Drive: em preparo (precisa da parte do app).'),
+    h('p', { class: 'secundario' }, 'Sincronia automática pelo Firebase: veja o cartão Sincronia.'),
   );
 }
 

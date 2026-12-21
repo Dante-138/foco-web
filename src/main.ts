@@ -7,7 +7,6 @@ import { armazenamentoPersistente } from './dados/armazem.ts';
 import { iniciarLayout } from './layout.ts';
 import { iniciarAlarmes } from './servicos/alarmes.ts';
 import { lerEndereco, receberEntrada } from './servicos/entrada.ts';
-import { capturarRetorno } from './servicos/google.ts';
 import { iniciarSincronia } from './servicos/sincronia.ts';
 import { aviso } from './ui/componentes.ts';
 import type { Contexto } from './telas/tipos.ts';
@@ -32,12 +31,10 @@ async function iniciar(): Promise<void> {
   });
   await carregar();
   const endereco = lerEndereco();
-  const voltaDoGoogle = capturarRetorno();
-  const entrada = receberEntrada(endereco, voltaDoGoogle !== null);
+  const entrada = receberEntrada(endereco);
   iniciarLayout(raiz, ctx);
   iniciarAlarmes(ctx);
   iniciarSincronia();
-  if (voltaDoGoogle) aviso(voltaDoGoogle);
   if (entrada?.cortado) aviso('Texto longo: ficou só o começo');
   // Grava o pendente ao esconder a aba (mais confiável que pagehide no celular) e ao sair.
   document.addEventListener('visibilitychange', () => {

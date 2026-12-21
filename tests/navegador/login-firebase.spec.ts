@@ -136,6 +136,10 @@ const cartaoSincronia = (page: Page): Locator =>
 const sessaoGuardada = (page: Page): Promise<string | null> =>
   page.evaluate((chave) => localStorage.getItem(chave), CHAVE_SESSAO);
 
+// Tudo que a página guardou em localStorage e sessionStorage, em um texto só.
+const armazenado = (page: Page): Promise<string> =>
+  page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+
 async function entrarPelaTela(page: Page): Promise<void> {
   await page.getByLabel('E-mail', { exact: true }).fill(EMAIL);
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
@@ -173,7 +177,7 @@ test('a senha não fica em localStorage nem em sessionStorage', async ({ page })
   await page.goto('./#ponte');
   await entrarPelaTela(page);
   await expect(cartaoSincronia(page)).toContainText('Conectado como');
-  const guardado = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  const guardado = await armazenado(page);
   expect(guardado).not.toContain(SENHA);
 });
 
@@ -188,7 +192,7 @@ test('senha errada mostra o texto do contrato, limpa a senha e não guarda sess�
   await expect(page.getByLabel('E-mail', { exact: true })).toHaveValue(EMAIL);
   expect(await sessaoGuardada(page)).toBeNull();
   expect(pedidos).toHaveLength(1);
-  const guardado = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  const guardado = await armazenado(page);
   expect(guardado).not.toContain(SENHA);
 });
 

@@ -1,0 +1,153 @@
+// Conta e arquivos no Firebase, por REST (sem biblioteca): login por e-mail e senha (Identity
+// Toolkit) e um documento por arquivo no Firestore. Este arquivo só faz fetch, guarda a sessão no
+// navegador e lê o relógio; o resto (endereços, corpos, leitura das respostas, textos) é do
+// núcleo (src/nucleo/firebase.ts). A senha vai só do formulário para o corpo do pedido: não é
+// guardada, nem aparece em mensagem de erro.
+
+import {
+  MENSAGENS,
+  cabeNoLimite,
+  configurado,
+  corpoDeEntrada,
+  corpoDeGravacao,
+  corpoDeRenovacao,
+  lerDocumento,
+  lerEntrada,
+  lerRenovacao,
+  lerSessaoGuardada,
+  mensagemDeStatus,
+  mensagemEstragado,
+  sessaoValida,
+  urlDocumento,
+  urlEntrar,
+  urlRenovar,
+  type Sessao,
+} from '../nucleo/firebase.ts';
+import { CONFIG_FIREBASE } from './firebase-config.ts';
+
+const CHAVE_SESSAO = 'foco-web:firebase';
+
+export class ErroFirebase extends Error {}
+
+interface Resposta {
+  status: number;
+  corpo: unknown;
+}
+
+export const firebaseConfigurado = (): boolean => configurado(CONFIG_FIREBASE);
+
+function exigirConfiguracao(): void {
+  if (!firebaseConfigurado()) throw new ErroFirebase(MENSAGENS.emPreparo);
+}
+
+function lerSessao(): Sessao | null {
+  try {
+    const texto = localStorage.getItem(CHAVE_SESSAO);
+    return texto === null ? null : lerSessaoGuardada(texto);
+  } catch {
+    return null;
+  }
+}
+
+function guardarSessao(sessao: Sessao): void {
+  localStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao));
+}
+
+// Apaga só a sessão: os dados locais ficam.
+export function sair(): void {
+  localStorage.removeItem(CHAVE_SESSAO);
+}
+
+// Quem está na conta, para a tela (null se ninguém entrou).
+export function sessaoAtual(): { uid: string; email: string } | null {
+  const sessao = lerSessao();
+  return sessao === null ? null : { uid: sessao.uid, email: sessao.email };
+}
+
+async function enviar(url: string, opcoes: RequestInit): Promise<Resposta> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(url, opcoes);
+  } catch {
+    throw new ErroFirebase(MENSAGENS.semConexao);
+  }
+  const corpo: unknown = await resposta.json().catch(() => null);
+  return { status: resposta.status, corpo };
+}
+
+export async function entrar(email: string, senha: string): Promise<void> {
+  exigirConfiguracao();
+  const resposta = await enviar(urlEntrar(CONFIG_FIREBASE.chaveDeApi), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: corpoDeEntrada(email, senha),
+  });
+  const lido = lerEntrada(resposta.status, resposta.corpo, Date.now());
+  if (!lido.ok) throw new ErroFirebase(lido.mensagem);
+  guardarSessao(lido.sessao);
+}
+
+// Troca o refresh token por um token novo. Recusa da renovação acaba a sessão; falha de rede ou
+// do servidor não apaga nada.
+async function renovar(sessao: Sessao): Promise<Sessao> {
+  const resposta = await enviar(urlRenovar(CONFIG_FIREBASE.chaveDeApi), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: corpoDeRenovacao(sessao.refreshToken),
+  });
+  const lido = lerRenovacao(resposta.status, resposta.corpo, sessao, Date.now());
+  if (lido.tipo === 'ok') {
+    guardarSessao(lido.sessao);
+    return lido.sessao;
+  }
+  if (lido.tipo === 'expirou') sair();
+  throw new ErroFirebase(lido.mensagem);
+}
+
+// A sessão guardada, renovada antes se o token já venceu (ou está para vencer).
+async function sessaoParaUsar(): Promise<Sessao> {
+  const sessao = lerSessao();
+  if (sessao === null) throw new ErroFirebase(MENSAGENS.expirou);
+  return sessaoValida(sessao, Date.now()) ? sessao : renovar(sessao);
+}
+
+function opcoesDoDocumento(metodo: 'GET' | 'PATCH', corpo: string | null, token: string): RequestInit {
+  const cabecalhos: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (corpo === null) return { method: metodo, headers: cabecalhos };
+  return { method: metodo, headers: { ...cabecalhos, 'Content-Type': 'application/json' }, body: corpo };
+}
+
+// Pede o documento com o token da sessão. Um 401 renova o token uma vez e repete o pedido; se
+// voltar 401, a sessão acabou.
+async function pedirDocumento(nome: string, metodo: 'GET' | 'PATCH', corpo: string | null): Promise<Resposta> {
+  const sessao = await sessaoParaUsar();
+  const url = urlDocumento(CONFIG_FIREBASE.projeto, sessao.uid, nome);
+  const primeira = await enviar(url, opcoesDoDocumento(metodo, corpo, sessao.idToken));
+  if (primeira.status !== 401) return primeira;
+  const renovada = await renovar(sessao);
+  const segunda = await enviar(url, opcoesDoDocumento(metodo, corpo, renovada.idToken));
+  if (segunda.status === 401) {
+    sair();
+    throw new ErroFirebase(MENSAGENS.expirou);
+  }
+  return segunda;
+}
+
+// O texto do arquivo, ou null se ele ainda não existe. Documento sem texto em `conteudo` é
+// arquivo estragado: lança, para a rodada não juntar nem gravar por cima.
+export async function lerArquivo(nome: string): Promise<string | null> {
+  exigirConfiguracao();
+  const resposta = await pedirDocumento(nome, 'GET', null);
+  const lido = lerDocumento(resposta.status, resposta.corpo);
+  if (lido.tipo === 'erro') throw new ErroFirebase(lido.mensagem);
+  if (lido.tipo === 'estragado') throw new ErroFirebase(mensagemEstragado(nome));
+  return lido.tipo === 'texto' ? lido.texto : null;
+}
+
+export async function gravarArquivo(nome: string, conteudo: string): Promise<void> {
+  exigirConfiguracao();
+  if (!cabeNoLimite(conteudo)) throw new ErroFirebase(MENSAGENS.grande);
+  const resposta = await pedirDocumento(nome, 'PATCH', corpoDeGravacao(conteudo, Date.now()));
+  const falha = mensagemDeStatus(resposta.status);
+  if (falha !== null) throw new ErroFirebase(falha);
+}
