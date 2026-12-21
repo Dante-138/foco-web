@@ -5,8 +5,7 @@ O Foco é um app de organização pessoal com duas pontas: o site (este reposit�
 usam o Firebase só para uma coisa: deixar uma cópia sincronizada entre elas. Este guia diz o que
 criar no console, o que devolver para o dono do app e o que dá para melhorar.
 
-Estado: protótipo para uso pessoal (uma ou duas contas). O código da sincronia está no branch
-`feat/firebase-sync` de cada repositório e ainda não foi mesclado.
+Estado: protótipo para uso pessoal (uma ou duas contas).
 
 ## O que o Foco usa do Firebase
 
