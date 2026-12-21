@@ -33,6 +33,8 @@ interface Simulacao {
   gravar: Resposta;
   primeiraLeituraRecusada: boolean;
   leituraEstragada: boolean;
+  // Segura a resposta da renovação até esta promessa se resolver.
+  esperarRenovacao?: Promise<void>;
 }
 
 const SIMULACAO: Simulacao = {
@@ -105,6 +107,7 @@ async function simular(page: Page, mudancas: Partial<Simulacao> = {}): Promise<P
     if (hostname === 'identitytoolkit.googleapis.com') {
       await responder(rota, simulacao.entrar);
     } else if (hostname === 'securetoken.googleapis.com') {
+      await simulacao.esperarRenovacao;
       await responder(rota, simulacao.renovar);
     } else if (pedido.method() === 'PATCH') {
       guardados.set(pedido.url(), JSON.parse(pedido.postData() ?? 'null'));
@@ -316,4 +319,64 @@ test('Sair apaga a sessão guardada e volta ao formulário', async ({ page }) =>
   await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
   expect(await sessaoGuardada(page)).toBeNull();
+});
+
+test('Sair no meio da rodada: a renovação tardia é descartada, nada é guardado nem gravado', async ({ page }) => {
+  await semearSessao(page, true);
+  let soltar: () => void = () => undefined;
+  const esperarRenovacao = new Promise<void>((resolver) => {
+    soltar = resolver;
+  });
+  const pedidos = await simular(page, { esperarRenovacao });
+  await page.goto('./#ponte');
+  await expect.poll(() => pedidos.filter((p) => p.url.includes('securetoken')).length).toBe(1);
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
+  const resposta = page.waitForResponse(/securetoken\.googleapis\.com/);
+  soltar();
+  await resposta;
+  // Dá tempo de a rodada terminar (ela não faz mais nenhum pedido).
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolver) => {
+        setTimeout(resolver, 500);
+      }),
+  );
+  expect(await sessaoGuardada(page)).toBeNull();
+  expect(doFirestore(pedidos)).toHaveLength(0);
+  await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
+  await expect(cartaoSincronia(page)).not.toContainText('expirou');
+  await expect(cartaoSincronia(page)).not.toContainText('Conectado como');
+});
+
+// Faz o armazenamento recusar a gravação de uma chave, como se estivesse cheio.
+async function encherArmazenamento(page: Page, chave: string): Promise<void> {
+  await page.addInitScript((alvo) => {
+    const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value as (
+      this: Storage,
+      nome: string,
+      valor: string,
+    ) => void;
+    Storage.prototype.setItem = function (this: Storage, nome: string, valor: string): void {
+      if (nome === alvo) throw new DOMException('cheio', 'QuotaExceededError');
+      original.call(this, nome, valor);
+    };
+  }, chave);
+}
+
+test('exceção ao guardar a sessão no login não vira "sem conexão"', async ({ page }) => {
+  await encherArmazenamento(page, CHAVE_SESSAO);
+  await simular(page);
+  await page.goto('./#ponte');
+  await entrarPelaTela(page);
+  await expect(cartaoSincronia(page).getByRole('status')).toHaveText('Não foi possível entrar por um erro inesperado.');
+  expect(await sessaoGuardada(page)).toBeNull();
+});
+
+test('exceção no meio da rodada não vira "sem conexão"', async ({ page }) => {
+  await semearSessao(page, false);
+  await encherArmazenamento(page, 'foco-web:ultima-sincronia');
+  await simular(page);
+  await page.goto('./#ponte');
+  await expect(cartaoSincronia(page).getByRole('status')).toHaveText('A sincronia falhou por um erro inesperado.');
 });

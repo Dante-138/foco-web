@@ -4,12 +4,12 @@
 //   foco-web   dados que só o site tem
 // Roda ao abrir o site, a cada 5 minutos, 15 s depois de cada mudança e ao voltar para a aba.
 
-import { MENSAGENS } from '../nucleo/firebase.ts';
+import { MENSAGENS, mensagemIlegivel } from '../nucleo/firebase.ts';
 import { sanearApp } from '../nucleo/app-foco.ts';
 import { sanearWeb } from '../nucleo/web.ts';
 import { ESQUEMA_APP, ESQUEMA_WEB, deArquivo, iguais, mesclar, paraArquivo, remontar } from '../nucleo/sincronia.ts';
 import { gerarId, gravarPendentes, loja, type Qual } from '../dados/loja.ts';
-import { ErroFirebase, firebaseConfigurado, gravarArquivo, lerArquivo, sessaoAtual } from './firebase.ts';
+import { ErroFirebase, ErroSaiu, firebaseConfigurado, gravarArquivo, lerArquivo, sessaoAtual } from './firebase.ts';
 
 const ARQUIVOS: Record<Qual, string> = { app: 'foco-sync', web: 'foco-web' };
 const CHAVE_ULTIMA = 'foco-web:ultima-sincronia';
@@ -45,8 +45,9 @@ async function sincronizarUm(qual: Qual): Promise<void> {
   const esquema = qual === 'app' ? ESQUEMA_APP : ESQUEMA_WEB;
   const texto = await lerArquivo(ARQUIVOS[qual]);
   const remoto = texto === null ? { pedacos: new Map<string, string>(), carimbos: {} } : deArquivo(texto);
-  // Arquivo de versão mais nova (ou estragado): não junta nem grava por cima.
-  if (remoto === null) throw new ErroFirebase(`O arquivo ${ARQUIVOS[qual]} no Firebase é de uma versão mais nova.`);
+  // `deArquivo` devolve null para versão mais nova, JSON ilegível e formato errado: não junta nem
+  // grava por cima.
+  if (remoto === null) throw new ErroFirebase(mensagemIlegivel(ARQUIVOS[qual]));
   const local = loja.copia(qual);
   const juntos = mesclar(local, remoto, esquema);
   if (!iguais(juntos, local)) {
@@ -62,6 +63,13 @@ function registrarSucesso(instante: number): void {
   localStorage.setItem(CHAVE_ULTIMA, String(instante));
 }
 
+// Sair no meio da rodada não é erro. Falha do Firebase tem texto próprio; qualquer outra exceção
+// (armazenamento cheio, erro ao aplicar os dados) é inesperada, não "sem conexão".
+function erroDaRodada(falha: unknown): string | null {
+  if (falha instanceof ErroSaiu) return null;
+  return falha instanceof ErroFirebase ? falha.message : MENSAGENS.inesperadoNaRodada;
+}
+
 export async function sincronizar(): Promise<void> {
   if (sessaoAtual() === null || situacao.rodando) return;
   situacao.rodando = true;
@@ -74,7 +82,7 @@ export async function sincronizar(): Promise<void> {
     await sincronizarUm('web');
     registrarSucesso(Date.now());
   } catch (falha) {
-    erro = falha instanceof ErroFirebase ? falha.message : MENSAGENS.semConexao;
+    erro = erroDaRodada(falha);
   }
   terminar(erro);
 }

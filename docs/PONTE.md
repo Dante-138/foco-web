@@ -146,7 +146,7 @@ assinatura; o Firebase roda só com `fetch`. A última versão do site com o Dri
 - Sessão: `uid`, e-mail, refresh token e o token com a hora em que vence, em `localStorage`
   (chave `foco-web:firebase`), fora dos dados e do backup. O token é renovado quando falta menos
   de 60 s para vencer e, uma vez, quando o Firestore responde 401. Renovação recusada acaba a
-  sessão ("A sessão expirou. Entre de novo."). "Sair" apaga a sessão e deixa os dados locais.
+  sessão ("A sessão expirou. Entre de novo."). "Sair" apaga a sessão e deixa os dados locais; uma renovação que chega depois do "Sair" é descartada (nada é guardado, a rodada para sem erro na tela). Falha que não é do pedido (armazenamento cheio, erro ao aplicar os dados) mostra "A sincronia falhou por um erro inesperado." (no login: "Não foi possível entrar por um erro inesperado.").
 - Configuração: `src/servicos/firebase-config.ts` guarda a chave de API (Web API Key) e o ID do
   projeto, dois valores públicos. Vazios, a sincronia fica desligada, nada vai para a rede e a
   tela diz "Sincronia em preparo: falta a configuração do Firebase.". Os testes de navegador
@@ -167,8 +167,7 @@ service cloud.firestore {
 
 - CSP (`vite.config.ts`): `connect-src` aceita `identitytoolkit.googleapis.com`,
   `securetoken.googleapis.com` e `firestore.googleapis.com`.
-- Não confirmado em documentação oficial: o CORS dos três serviços a partir do site publicado, o
-  status de documento inexistente no `GET` (tratado como 404) e que o `PATCH` sem máscara troca o
-  documento inteiro. Só o teste com o projeto real fecha.
+- Não confirmado em documentação oficial: o status de documento inexistente no `GET` (tratado como 404) e que o `PATCH` sem máscara troca o documento inteiro. CORS dos três serviços: conferido
+  com `curl` em 21/12; falta o teste com conta de verdade. Só o teste com o projeto real fecha.
 - Parte do app: ler e gravar `foco-sync` com o mesmo `mesclar`, pelo mesmo contrato. Até lá, o
   site sincroniza entre navegadores e o celular entra pela ponte v1.

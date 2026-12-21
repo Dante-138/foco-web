@@ -258,7 +258,7 @@ function formularioDeEntrada(redesenhar: () => void): HTMLElement {
       void sincronizar();
       redesenhar();
     } catch (falha) {
-      mensagens.entrar = falha instanceof ErroFirebase ? falha.message : MENSAGENS.semConexao;
+      mensagens.entrar = falha instanceof ErroFirebase ? falha.message : MENSAGENS.inesperadoNaEntrada;
       resultado.textContent = mensagens.entrar;
     }
   };

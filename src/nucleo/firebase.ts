@@ -37,6 +37,8 @@ export const MENSAGENS = {
   grande: 'Dados grandes demais para sincronizar (limite de 1 MB).',
   semCompressao: 'Este navegador não consegue comprimir os dados para sincronizar.',
   recusado: 'O Firebase recusou o acesso. Confira as regras do banco.',
+  inesperadoNaRodada: 'A sincronia falhou por um erro inesperado.',
+  inesperadoNaEntrada: 'Não foi possível entrar por um erro inesperado.',
 } as const;
 
 // O Firestore recusa documento acima de 1 MiB; o conteúdo comprimido (antes do base64) fica abaixo
@@ -249,6 +251,9 @@ export function mensagemDeStatus(status: number): string | null {
   if (status === 403) return MENSAGENS.recusado;
   return respondeu(status);
 }
+
+export const mensagemIlegivel = (nome: string): string =>
+  `O arquivo ${nome} no Firebase não pôde ser lido (versão mais nova ou formato desconhecido).`;
 
 export const mensagemEstragado = (nome: string): string => `O arquivo ${nome} no Firebase está ilegível.`;
 

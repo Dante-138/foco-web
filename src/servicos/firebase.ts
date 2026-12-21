@@ -30,6 +30,13 @@ const CHAVE_SESSAO = 'foco-web:firebase';
 
 export class ErroFirebase extends Error {}
 
+// A pessoa saiu da conta no meio de um pedido: a rodada para sem erro na tela.
+export class ErroSaiu extends ErroFirebase {
+  constructor() {
+    super('');
+  }
+}
+
 interface Resposta {
   status: number;
   corpo: unknown;
@@ -90,12 +97,17 @@ export async function entrar(email: string, senha: string): Promise<void> {
 
 // Troca o refresh token por um token novo. Recusa da renovação acaba a sessão; falha de rede ou
 // do servidor não apaga nada.
+// Se a pessoa saiu (ou trocou de conta) enquanto o pedido andava, a resposta é descartada: nada é
+// guardado e a rodada para.
+const aindaNaConta = (sessao: Sessao): boolean => lerSessao()?.uid === sessao.uid;
+
 async function renovar(sessao: Sessao): Promise<Sessao> {
   const resposta = await enviar(urlRenovar(CONFIG_FIREBASE.chaveDeApi), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: corpoDeRenovacao(sessao.refreshToken),
   });
+  if (!aindaNaConta(sessao)) throw new ErroSaiu();
   const lido = lerRenovacao(resposta.status, resposta.corpo, sessao, Date.now());
   if (lido.tipo === 'ok') {
     guardarSessao(lido.sessao);
@@ -108,7 +120,7 @@ async function renovar(sessao: Sessao): Promise<Sessao> {
 // A sessão guardada, renovada antes se o token já venceu (ou está para vencer).
 async function sessaoParaUsar(): Promise<Sessao> {
   const sessao = lerSessao();
-  if (sessao === null) throw new ErroFirebase(MENSAGENS.expirou);
+  if (sessao === null) throw new ErroSaiu();
   return sessaoValida(sessao, Date.now()) ? sessao : renovar(sessao);
 }
 
@@ -127,6 +139,7 @@ async function pedirDocumento(nome: string, metodo: 'GET' | 'PATCH', corpo: stri
   if (primeira.status !== 401) return primeira;
   const renovada = await renovar(sessao);
   const segunda = await enviar(url, opcoesDoDocumento(metodo, corpo, renovada.idToken));
+  if (!aindaNaConta(sessao)) throw new ErroSaiu();
   if (segunda.status === 401) {
     sair();
     throw new ErroFirebase(MENSAGENS.expirou);

@@ -15,6 +15,7 @@ import {
   lerSessaoGuardada,
   mensagemDeStatus,
   mensagemEstragado,
+  mensagemIlegivel,
   resolverConfig,
   sessaoValida,
   urlDocumento,
@@ -51,6 +52,8 @@ describe('MENSAGENS', () => {
       grande: 'Dados grandes demais para sincronizar (limite de 1 MB).',
       semCompressao: 'Este navegador não consegue comprimir os dados para sincronizar.',
       recusado: 'O Firebase recusou o acesso. Confira as regras do banco.',
+      inesperadoNaRodada: 'A sincronia falhou por um erro inesperado.',
+      inesperadoNaEntrada: 'Não foi possível entrar por um erro inesperado.',
     });
   });
 
@@ -498,6 +501,14 @@ describe('lerDocumento', () => {
     });
     expect(lerDocumento(500, null)).toEqual({ tipo: 'erro', mensagem: 'O Firebase respondeu 500.' });
     expect(lerDocumento(401, null)).toEqual({ tipo: 'erro', mensagem: 'O Firebase respondeu 401.' });
+  });
+});
+
+describe('mensagemIlegivel', () => {
+  it('cita o arquivo e as duas causas possíveis', () => {
+    expect(mensagemIlegivel('foco-web')).toBe(
+      'O arquivo foco-web no Firebase não pôde ser lido (versão mais nova ou formato desconhecido).',
+    );
   });
 });
 
