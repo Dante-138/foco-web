@@ -1,4 +1,4 @@
-// Sincronia entre aparelhos pelo Drive. É o algoritmo do app Foco (www/js/nucleo/mesclar.js,
+// Sincronia entre aparelhos pelo Firebase. É o algoritmo do app Foco (www/js/nucleo/mesclar.js,
 // branch feat/sync-merge) em TypeScript, com os mesmos caminhos para os dados do app: os dois
 // lados leem e gravam o mesmo arquivo.
 //
@@ -222,7 +222,7 @@ export function remontar(juntos: Pedacos, local: Bruto, esquema: Esquema): Bruto
   return estado;
 }
 
-// ------------------------------------------------------------- arquivo no Drive
+// ------------------------------------------------------------ arquivo no Firebase
 
 export const FORMATO_SYNC = 'foco-sync';
 export const VERSAO_SYNC = 1;

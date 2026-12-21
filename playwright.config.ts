@@ -30,5 +30,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !noCi,
     timeout: 120_000,
+    // Projeto Firebase de mentira só para o build dos testes (src/servicos/firebase-config.ts): o
+    // build publicado não define estas variáveis. Os testes nunca falam com o Firebase de verdade.
+    env: { VITE_FOCO_FIREBASE_CHAVE: 'chave-de-teste', VITE_FOCO_FIREBASE_PROJETO: 'projeto-de-teste' },
   },
 });

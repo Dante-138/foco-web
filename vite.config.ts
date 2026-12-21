@@ -32,8 +32,8 @@ const CSP = [
   // Site instalável: o manifest e o service worker (este com uma política Trusted Types própria).
   "manifest-src 'self'",
   "worker-src 'self'",
-  // Drive e Agenda do Google (sincronia e leitura da agenda).
-  "connect-src 'self' https://www.googleapis.com",
+  // Firebase (sincronia): login, renovação do token e Firestore.
+  "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
   "base-uri 'none'",
   "form-action 'none'",
   "require-trusted-types-for 'script'",
