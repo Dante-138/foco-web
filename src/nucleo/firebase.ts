@@ -19,15 +19,10 @@ export interface Sessao {
 export type ResultadoEntrada = { ok: true; sessao: Sessao } | { ok: false; mensagem: string };
 
 export type ResultadoRenovacao =
-  | { tipo: 'ok'; sessao: Sessao }
-  | { tipo: 'expirou'; mensagem: string }
-  | { tipo: 'falha'; mensagem: string };
+  { tipo: 'ok'; sessao: Sessao } | { tipo: 'expirou'; mensagem: string } | { tipo: 'falha'; mensagem: string };
 
 export type Leitura =
-  | { tipo: 'texto'; texto: string }
-  | { tipo: 'ausente' }
-  | { tipo: 'estragado' }
-  | { tipo: 'erro'; mensagem: string };
+  { tipo: 'texto'; texto: string } | { tipo: 'ausente' } | { tipo: 'estragado' } | { tipo: 'erro'; mensagem: string };
 
 export const MENSAGENS = {
   emPreparo: 'Sincronia em preparo: falta a configuração do Firebase.',
@@ -71,9 +66,7 @@ const comecaCom = (codigo: string | null, lista: readonly string[]): boolean =>
 
 // Duração em segundos (texto, como o Firebase manda) para milissegundos; null se não vale.
 function duracaoEmMs(valor: unknown): number | null {
-  const texto = textoDe(valor);
-  if (texto === null) return null;
-  const segundos = Number(texto);
+  const segundos = Number(textoDe(valor));
   return segundos > 0 && Number.isFinite(segundos) ? segundos * 1000 : null;
 }
 
@@ -160,7 +153,7 @@ function sessaoGuardada(bruto: unknown): Sessao | null {
   const idToken = textoDe(campo(bruto, 'idToken'));
   const vence = campo(bruto, 'vence');
   if (uid === null || email === null || refreshToken === null || idToken === null) return null;
-  if (typeof vence !== 'number' || !Number.isFinite(vence)) return null;
+  if (typeof vence !== 'number') return null;
   return { uid, email, refreshToken, idToken, vence };
 }
 

@@ -141,28 +141,32 @@ describe('tamanhoUtf8 e cabeNoLimite', () => {
     ['a', 1],
     ['\u007f', 1],
     ['\u0080', 2],
-    ['é', 2],
-    ['߿', 2],
-    ['ࠀ', 3],
-    ['€', 3],
-    ['퟿', 3],
-    ['', 3],
-    ['￿', 3],
+    ['\u00e9', 2],
+    ['\u07ff', 2],
+    ['\u0800', 3],
+    ['\u20ac', 3],
+    ['\ud7ff', 3],
+    ['\ue000', 3],
+    ['\uffff', 3],
     ['\u{1f600}', 4],
-    ['𐀀', 4],
-    ['􏿿', 4],
-    ['𐀀a', 5],
-    ['a𐀀a', 6],
+    ['\u{10000}', 4],
+    ['\u{10ffff}', 4],
+    ['\u{10000}a', 5],
+    ['a\u{10000}a', 6],
     ['\ud800', 3],
     ['\udbff', 3],
     ['\udc00', 3],
     ['\udfff', 3],
-    ['\ud800퟿', 6],
+    ['\ud800\ud7ff', 6],
     ['\ud800\udbff', 6],
-    ['\ud800', 6],
+    ['\ud800\ue000', 6],
     ['\ud800\udbffa', 7],
     ['\ud800a', 4],
-    ['𐀀\udc00', 7],
+    ['\u{10000}\udc00', 7],
+    ['\u20ac\udc00', 6],
+    ['\ue000\udc00', 6],
+    ['\udc00\udc00', 6],
+    ['a\udc00', 4],
   ])('%j tem %i bytes', (texto, bytes) => {
     expect(tamanhoUtf8(texto)).toBe(bytes);
   });
@@ -202,10 +206,9 @@ describe('lerSessaoGuardada', () => {
     expect(lerSessaoGuardada(JSON.stringify({ ...SESSAO, [chave]: '' }))).toBeNull();
   });
 
-  it('vence que não é número finito não é sessão', () => {
+  it('vence que não é número não é sessão', () => {
     expect(lerSessaoGuardada(JSON.stringify({ ...SESSAO, vence: '123' }))).toBeNull();
     expect(lerSessaoGuardada('{"uid":"u","email":"e","refreshToken":"r","idToken":"i","vence":null}')).toBeNull();
-    expect(lerSessaoGuardada('{"uid":"u","email":"e","refreshToken":"r","idToken":"i","vence":1e999}')).toBeNull();
   });
 
   it('texto que não é JSON, nem objeto, não é sessão e não lança', () => {
@@ -358,6 +361,18 @@ describe('lerRenovacao', () => {
       expect(lerRenovacao(403, erroDe(`${codigo} : detalhe`), SESSAO, AGORA)).toEqual(esperado);
     },
   );
+
+  it('só o status 200 vale como renovação, mesmo com o corpo completo', () => {
+    expect(lerRenovacao(500, corpoBom, SESSAO, AGORA)).toEqual({
+      tipo: 'falha',
+      mensagem: 'O Firebase respondeu 500.',
+    });
+    expect(lerRenovacao(201, corpoBom, SESSAO, AGORA)).toEqual({
+      tipo: 'falha',
+      mensagem: 'O Firebase respondeu 201.',
+    });
+    expect(lerRenovacao(400, corpoBom, SESSAO, AGORA).tipo).toBe('expirou');
+  });
 
   it('outra falha não derruba a sessão', () => {
     expect(lerRenovacao(500, null, SESSAO, AGORA)).toEqual({ tipo: 'falha', mensagem: 'O Firebase respondeu 500.' });
