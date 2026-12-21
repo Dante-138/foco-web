@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
@@ -31,6 +32,7 @@ interface Simulacao {
   renovar: Resposta;
   gravar: Resposta;
   primeiraLeituraRecusada: boolean;
+  leituraEstragada: boolean;
 }
 
 const SIMULACAO: Simulacao = {
@@ -55,6 +57,7 @@ const SIMULACAO: Simulacao = {
   },
   gravar: { status: 200, corpo: { name: 'documento-de-teste' } },
   primeiraLeituraRecusada: false,
+  leituraEstragada: false,
 };
 
 const NAO_ACHADO: Resposta = { status: 404, corpo: { error: { code: 404, status: 'NOT_FOUND' } } };
@@ -70,11 +73,13 @@ function responder(rota: Route, resposta: Resposta): Promise<void> {
   });
 }
 
-// Responde os três serviços e devolve a lista, que vai enchendo, dos pedidos recebidos.
+// Responde os três serviços e devolve a lista, que vai enchendo, dos pedidos recebidos. O Firestore
+// de mentira guarda o que recebe no PATCH e devolve no GET seguinte do mesmo documento.
 async function simular(page: Page, mudancas: Partial<Simulacao> = {}): Promise<Pedido[]> {
   const simulacao = { ...SIMULACAO, ...mudancas };
   const pedidos: Pedido[] = [];
   let recusouLeitura = false;
+  const guardados = new Map<string, unknown>();
   await page.route(/^https:\/\/(identitytoolkit|securetoken|firestore)\.googleapis\.com\//, async (rota) => {
     const pedido = rota.request();
     const cabecalhos = await pedido.allHeaders();
@@ -102,10 +107,15 @@ async function simular(page: Page, mudancas: Partial<Simulacao> = {}): Promise<P
     } else if (hostname === 'securetoken.googleapis.com') {
       await responder(rota, simulacao.renovar);
     } else if (pedido.method() === 'PATCH') {
+      guardados.set(pedido.url(), JSON.parse(pedido.postData() ?? 'null'));
       await responder(rota, simulacao.gravar);
     } else if (simulacao.primeiraLeituraRecusada && !recusouLeitura) {
       recusouLeitura = true;
       await responder(rota, NAO_AUTORIZADO);
+    } else if (simulacao.leituraEstragada) {
+      await responder(rota, { status: 200, corpo: { fields: { conteudo: { stringValue: '{}' } } } });
+    } else if (guardados.has(pedido.url())) {
+      await responder(rota, { status: 200, corpo: guardados.get(pedido.url()) });
     } else {
       await responder(rota, NAO_ACHADO);
     }
@@ -215,17 +225,39 @@ test('depois de entrar, a rodada lê os dois arquivos (404) e grava os dois docu
     const gravacao = firestore.find((p) => p.metodo === 'PATCH' && p.url.endsWith(`/${nome}`));
     expect(gravacao?.tipo).toContain('application/json');
     const corpo = JSON.parse(gravacao?.corpo ?? 'null') as {
-      fields: {
-        conteudo: { stringValue: string };
-        gravadoEm: { integerValue: string };
-        origem: { stringValue: string };
-      };
+      fields: Record<string, Record<string, string>>;
     };
-    expect(Object.keys(corpo.fields).sort()).toEqual(['conteudo', 'gravadoEm', 'origem']);
-    expect(JSON.parse(corpo.fields.conteudo.stringValue)).toMatchObject({ formato: 'foco-sync', versao: 1 });
-    expect(corpo.fields.gravadoEm.integerValue).toMatch(/^\d{13}$/);
-    expect(corpo.fields.origem.stringValue).toBe('site');
+    expect(Object.keys(corpo.fields).sort()).toEqual(['codificacao', 'conteudo', 'gravadoEm', 'origem']);
+    expect(corpo.fields['codificacao']).toEqual({ stringValue: 'gzip' });
+    const base64 = corpo.fields['conteudo']?.['bytesValue'] ?? '';
+    expect(base64).toMatch(/^[A-Za-z0-9+/]+=*$/);
+    const texto = gunzipSync(Buffer.from(base64, 'base64')).toString('utf8');
+    expect(JSON.parse(texto)).toMatchObject({ formato: 'foco-sync', versao: 1 });
+    expect(corpo.fields['gravadoEm']?.['integerValue']).toMatch(/^\d{13}$/);
+    expect(corpo.fields['origem']).toEqual({ stringValue: 'site' });
   }
+});
+
+test('a rodada seguinte lê de volta o que gravou, sem erro', async ({ page }) => {
+  const pedidos = await simular(page);
+  await page.goto('./#ponte');
+  await entrarPelaTela(page);
+  await expect.poll(() => doFirestore(pedidos).length).toBe(4);
+  await expect(cartaoSincronia(page)).toContainText('Última sincronia');
+  await page.getByRole('button', { name: 'Sincronizar agora' }).click();
+  await expect.poll(() => doFirestore(pedidos).filter((p) => p.metodo === 'GET').length).toBe(4);
+  await expect(cartaoSincronia(page)).toContainText('Última sincronia');
+  await expect(cartaoSincronia(page)).not.toContainText('ilegível');
+});
+
+test('documento no formato antigo (texto, sem gzip) é arquivo estragado: avisa e não grava por cima', async ({
+  page,
+}) => {
+  await semearSessao(page, false);
+  const pedidos = await simular(page, { leituraEstragada: true });
+  await page.goto('./#ponte');
+  await expect(cartaoSincronia(page).getByRole('status')).toHaveText('O arquivo foco-sync no Firebase está ilegível.');
+  expect(doFirestore(pedidos).map((p) => p.metodo)).toEqual(['GET']);
 });
 
 test('token vencido é renovado antes do pedido', async ({ page }) => {

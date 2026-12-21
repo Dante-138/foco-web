@@ -6,6 +6,7 @@
 
 import {
   MENSAGENS,
+  bytesParaBase64,
   cabeNoLimite,
   configurado,
   corpoDeEntrada,
@@ -133,21 +134,53 @@ async function pedirDocumento(nome: string, metodo: 'GET' | 'PATCH', corpo: stri
   return segunda;
 }
 
-// O texto do arquivo, ou null se ele ainda não existe. Documento sem texto em `conteudo` é
-// arquivo estragado: lança, para a rodada não juntar nem gravar por cima.
+// Compressão da plataforma (assíncrona), por isso fica aqui e não no núcleo.
+async function passarPeloFluxo(bytes: Uint8Array, fluxo: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  const resposta = new Response(new Blob([new Uint8Array(bytes)]).stream().pipeThrough(fluxo));
+  return new Uint8Array(await resposta.arrayBuffer());
+}
+
+const comprimir = (texto: string): Promise<Uint8Array> =>
+  passarPeloFluxo(new TextEncoder().encode(texto), new CompressionStream('gzip'));
+
+async function descomprimir(bytes: Uint8Array): Promise<string> {
+  const aberto = await passarPeloFluxo(bytes, new DecompressionStream('gzip'));
+  return new TextDecoder('utf-8', { fatal: true }).decode(aberto);
+}
+
+function exigirCompressao(): void {
+  if (typeof CompressionStream === 'undefined' || typeof DecompressionStream === 'undefined') {
+    throw new ErroFirebase(MENSAGENS.semCompressao);
+  }
+}
+
+// O texto do arquivo, ou null se ele ainda não existe. Documento que não abre (sem bytes, outra
+// codificação, base64 ou gzip inválidos) é arquivo estragado: lança, para a rodada não juntar nem
+// gravar por cima.
 export async function lerArquivo(nome: string): Promise<string | null> {
   exigirConfiguracao();
+  exigirCompressao();
   const resposta = await pedirDocumento(nome, 'GET', null);
   const lido = lerDocumento(resposta.status, resposta.corpo);
   if (lido.tipo === 'erro') throw new ErroFirebase(lido.mensagem);
-  if (lido.tipo === 'estragado') throw new ErroFirebase(mensagemEstragado(nome));
-  return lido.tipo === 'texto' ? lido.texto : null;
+  if (lido.tipo === 'ausente') return null;
+  if (lido.tipo === 'bytes') {
+    try {
+      return await descomprimir(lido.bytes);
+    } catch {
+      // cai no arquivo estragado
+    }
+  }
+  throw new ErroFirebase(mensagemEstragado(nome));
 }
 
 export async function gravarArquivo(nome: string, conteudo: string): Promise<void> {
   exigirConfiguracao();
-  if (!cabeNoLimite(conteudo)) throw new ErroFirebase(MENSAGENS.grande);
-  const resposta = await pedirDocumento(nome, 'PATCH', corpoDeGravacao(conteudo, Date.now()));
+  exigirCompressao();
+  const comprimido = await comprimir(conteudo);
+  if (!cabeNoLimite(comprimido.length)) throw new ErroFirebase(MENSAGENS.grande);
+  const corpo = corpoDeGravacao(bytesParaBase64(comprimido), Date.now());
+  const resposta = await pedirDocumento(nome, 'PATCH', corpo);
   const falha = mensagemDeStatus(resposta.status);
   if (falha !== null) throw new ErroFirebase(falha);
 }

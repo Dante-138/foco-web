@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   LIMITE_BYTES,
   MENSAGENS,
+  base64ParaBytes,
+  bytesParaBase64,
   cabeNoLimite,
   configurado,
   corpoDeEntrada,
@@ -15,7 +17,6 @@ import {
   mensagemEstragado,
   resolverConfig,
   sessaoValida,
-  tamanhoUtf8,
   urlDocumento,
   urlEntrar,
   urlRenovar,
@@ -48,6 +49,7 @@ describe('MENSAGENS', () => {
       semConexao: 'Sem conexão com o Firebase agora.',
       expirou: 'A sessão expirou. Entre de novo.',
       grande: 'Dados grandes demais para sincronizar (limite de 1 MB).',
+      semCompressao: 'Este navegador não consegue comprimir os dados para sincronizar.',
       recusado: 'O Firebase recusou o acesso. Confira as regras do banco.',
     });
   });
@@ -127,60 +129,109 @@ describe('corpos dos pedidos', () => {
     expect(corpoDeRenovacao('a+b/c=d&e')).toBe('grant_type=refresh_token&refresh_token=a%2Bb%2Fc%3Dd%26e');
   });
 
-  it('gravar manda conteúdo, instante (texto) e origem site', () => {
-    const corpo = corpoDeGravacao('{"formato":"foco-sync"}', AGORA);
-    expect(corpo).toBe(
-      '{"fields":{"conteudo":{"stringValue":"{\\"formato\\":\\"foco-sync\\"}"},"gravadoEm":{"integerValue":"1700000000000"},"origem":{"stringValue":"site"}}}',
+  it('gravar manda os bytes em base64, a codificação, o instante (texto) e a origem site', () => {
+    expect(corpoDeGravacao('H4sIAAAA', AGORA)).toBe(
+      '{"fields":{"conteudo":{"bytesValue":"H4sIAAAA"},"codificacao":{"stringValue":"gzip"},"gravadoEm":{"integerValue":"1700000000000"},"origem":{"stringValue":"site"}}}',
     );
   });
 });
 
-describe('tamanhoUtf8 e cabeNoLimite', () => {
+const bytesDe = (texto: string): Uint8Array => Uint8Array.from(texto, (letra) => letra.charCodeAt(0));
+
+describe('bytesParaBase64', () => {
   it.each([
-    ['', 0],
-    ['a', 1],
-    ['\u007f', 1],
-    ['\u0080', 2],
-    ['\u00e9', 2],
-    ['\u07ff', 2],
-    ['\u0800', 3],
-    ['\u20ac', 3],
-    ['\ud7ff', 3],
-    ['\ue000', 3],
-    ['\uffff', 3],
-    ['\u{1f600}', 4],
-    ['\u{10000}', 4],
-    ['\u{10ffff}', 4],
-    ['\u{10000}a', 5],
-    ['a\u{10000}a', 6],
-    ['\ud800', 3],
-    ['\udbff', 3],
-    ['\udc00', 3],
-    ['\udfff', 3],
-    ['\ud800\ud7ff', 6],
-    ['\ud800\udbff', 6],
-    ['\ud800\ue000', 6],
-    ['\ud800\udbffa', 7],
-    ['\ud800a', 4],
-    ['\u{10000}\udc00', 7],
-    ['\u20ac\udc00', 6],
-    ['\ue000\udc00', 6],
-    ['\udc00\udc00', 6],
-    ['a\udc00', 4],
-  ])('%j tem %i bytes', (texto, bytes) => {
-    expect(tamanhoUtf8(texto)).toBe(bytes);
+    ['', ''],
+    ['f', 'Zg=='],
+    ['fo', 'Zm8='],
+    ['foo', 'Zm9v'],
+    ['foob', 'Zm9vYg=='],
+    ['fooba', 'Zm9vYmE='],
+    ['foobar', 'Zm9vYmFy'],
+  ])('%j vira %j (vetores do RFC 4648)', (texto, base64) => {
+    expect(bytesParaBase64(bytesDe(texto))).toBe(base64);
   });
 
-  it('o limite vale exatamente 1 000 000 bytes', () => {
-    expect(cabeNoLimite('a'.repeat(1_000_000))).toBe(true);
-    expect(cabeNoLimite('a'.repeat(1_000_001))).toBe(false);
+  it('usa + e / e todos os bytes', () => {
+    expect(bytesParaBase64(Uint8Array.of(251, 255, 191))).toBe('+/+/');
+    expect(bytesParaBase64(Uint8Array.of(0, 0, 0))).toBe('AAAA');
+    expect(bytesParaBase64(Uint8Array.of(255, 255, 255))).toBe('////');
+    expect(bytesParaBase64(Uint8Array.of(255))).toBe('/w==');
+    expect(bytesParaBase64(Uint8Array.of(255, 254))).toBe('//4=');
   });
 
-  it('conta bytes, não caracteres', () => {
-    expect(cabeNoLimite('€'.repeat(333_333))).toBe(true);
-    expect(cabeNoLimite('€'.repeat(333_334))).toBe(false);
-    expect(cabeNoLimite('\u{1f600}'.repeat(250_000))).toBe(true);
-    expect(cabeNoLimite('\u{1f600}'.repeat(250_001))).toBe(false);
+  it('entrada grande não estoura', () => {
+    const grande = new Uint8Array(3_000_000).fill(65);
+    const texto = bytesParaBase64(grande);
+    expect(texto.length).toBe(4_000_000);
+    expect(texto.startsWith('QUFB')).toBe(true);
+  });
+});
+
+describe('base64ParaBytes', () => {
+  it.each([
+    ['', ''],
+    ['Zg==', 'f'],
+    ['Zm8=', 'fo'],
+    ['Zm9v', 'foo'],
+    ['Zm9vYg==', 'foob'],
+    ['Zm9vYmE=', 'fooba'],
+    ['Zm9vYmFy', 'foobar'],
+  ])('%j vira %j', (base64, texto) => {
+    expect(base64ParaBytes(base64)).toEqual(bytesDe(texto));
+  });
+
+  it('lê + e / e o valor zero', () => {
+    expect(base64ParaBytes('+/+/')).toEqual(Uint8Array.of(251, 255, 191));
+    expect(base64ParaBytes('AAAA')).toEqual(Uint8Array.of(0, 0, 0));
+    expect(base64ParaBytes('////')).toEqual(Uint8Array.of(255, 255, 255));
+    expect(base64ParaBytes('/w==')).toEqual(Uint8Array.of(255));
+    expect(base64ParaBytes('Ag==')).toEqual(Uint8Array.of(2));
+  });
+
+  it.each([
+    ['Zg='],
+    ['Zg'],
+    ['Z'],
+    ['Zm9'],
+    ['Zm9vY'],
+    ['Zg==Zg=='],
+    ['=Zg='],
+    ['Z=g='],
+    ['Zm9v='],
+    ['Zm9v==='],
+    ['Zm9v\n'],
+    ['\nZm9v'],
+    [' Zm9v'],
+    ['Zm9v '],
+    ['Zm-v'],
+    ['Zm_v'],
+    ['Zm9\u00e9'],
+    ['Zm9!'],
+    ['Zm9v@'],
+    ['@Zm9v'],
+  ])('%j não é base64 válido', (texto) => {
+    expect(base64ParaBytes(texto)).toBeNull();
+  });
+
+  it('todos os bytes dão a volta inteira, em tamanhos que cobrem os três restos', () => {
+    const todos = Uint8Array.from({ length: 256 }, (_v, i) => i);
+    for (const tamanho of [253, 254, 255, 256]) {
+      const bytes = todos.slice(0, tamanho);
+      expect(base64ParaBytes(bytesParaBase64(bytes))).toEqual(bytes);
+    }
+  });
+
+  it('entrada grande dá a volta', () => {
+    const grande = Uint8Array.from({ length: 3_000_001 }, (_v, i) => (i * 7) % 256);
+    expect(base64ParaBytes(bytesParaBase64(grande))).toEqual(grande);
+  });
+});
+
+describe('cabeNoLimite', () => {
+  it('o limite vale exatamente 1 000 000 bytes comprimidos', () => {
+    expect(cabeNoLimite(0)).toBe(true);
+    expect(cabeNoLimite(1_000_000)).toBe(true);
+    expect(cabeNoLimite(1_000_001)).toBe(false);
   });
 });
 
@@ -401,13 +452,20 @@ describe('mensagemDeStatus', () => {
 });
 
 describe('lerDocumento', () => {
-  it('200 com conteudo em texto devolve o texto', () => {
-    const corpo = { fields: { conteudo: { stringValue: '{"a":1}' }, origem: { stringValue: 'app' } } };
-    expect(lerDocumento(200, corpo)).toEqual({ tipo: 'texto', texto: '{"a":1}' });
+  const doc = (base64: unknown, codificacao: unknown = 'gzip'): unknown => ({
+    fields: {
+      conteudo: { bytesValue: base64 },
+      codificacao: { stringValue: codificacao },
+      origem: { stringValue: 'app' },
+    },
   });
 
-  it('conteudo vazio ainda é texto', () => {
-    expect(lerDocumento(200, { fields: { conteudo: { stringValue: '' } } })).toEqual({ tipo: 'texto', texto: '' });
+  it('200 com bytes em gzip devolve os bytes', () => {
+    expect(lerDocumento(200, doc('Zm9vYmFy'))).toEqual({ tipo: 'bytes', bytes: bytesDe('foobar') });
+  });
+
+  it('conteudo vazio ainda são bytes (quem abre o gzip é o serviço)', () => {
+    expect(lerDocumento(200, doc(''))).toEqual({ tipo: 'bytes', bytes: new Uint8Array(0) });
   });
 
   it('404 é arquivo que ainda não existe', () => {
@@ -419,11 +477,16 @@ describe('lerDocumento', () => {
     ['sem corpo', null],
     ['sem fields', {}],
     ['fields que não é objeto', { fields: 'texto' }],
-    ['sem conteudo', { fields: {} }],
-    ['conteudo que não é objeto', { fields: { conteudo: 'texto' } }],
-    ['conteudo sem stringValue', { fields: { conteudo: {} } }],
-    ['conteudo que não é texto', { fields: { conteudo: { integerValue: '5' } } }],
-    ['stringValue que não é texto', { fields: { conteudo: { stringValue: 5 } } }],
+    ['sem conteudo', { fields: { codificacao: { stringValue: 'gzip' } } }],
+    ['conteudo que não é objeto', { fields: { conteudo: 'texto', codificacao: { stringValue: 'gzip' } } }],
+    ['conteudo sem bytesValue', { fields: { conteudo: {}, codificacao: { stringValue: 'gzip' } } }],
+    ['conteudo em stringValue (formato antigo)', { fields: { conteudo: { stringValue: 'Zm9v' } } }],
+    ['bytesValue que não é texto', doc(1234)],
+    ['sem codificacao', { fields: { conteudo: { bytesValue: 'Zm9v' } } }],
+    ['codificacao que não é objeto', { fields: { conteudo: { bytesValue: 'Zm9v' }, codificacao: 'gzip' } }],
+    ['codificacao diferente de gzip', doc('Zm9v', 'identity')],
+    ['codificacao que não é texto', doc('Zm9v', 5)],
+    ['base64 inválido', doc('Zm9')],
   ])('200 %s é arquivo estragado', (_nome, corpo) => {
     expect(lerDocumento(200, corpo)).toEqual({ tipo: 'estragado' });
   });

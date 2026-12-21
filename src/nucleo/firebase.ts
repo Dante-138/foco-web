@@ -22,7 +22,10 @@ export type ResultadoRenovacao =
   { tipo: 'ok'; sessao: Sessao } | { tipo: 'expirou'; mensagem: string } | { tipo: 'falha'; mensagem: string };
 
 export type Leitura =
-  { tipo: 'texto'; texto: string } | { tipo: 'ausente' } | { tipo: 'estragado' } | { tipo: 'erro'; mensagem: string };
+  | { tipo: 'bytes'; bytes: Uint8Array }
+  | { tipo: 'ausente' }
+  | { tipo: 'estragado' }
+  | { tipo: 'erro'; mensagem: string };
 
 export const MENSAGENS = {
   emPreparo: 'Sincronia em preparo: falta a configuração do Firebase.',
@@ -32,10 +35,12 @@ export const MENSAGENS = {
   semConexao: 'Sem conexão com o Firebase agora.',
   expirou: 'A sessão expirou. Entre de novo.',
   grande: 'Dados grandes demais para sincronizar (limite de 1 MB).',
+  semCompressao: 'Este navegador não consegue comprimir os dados para sincronizar.',
   recusado: 'O Firebase recusou o acesso. Confira as regras do banco.',
 } as const;
 
-// O Firestore recusa documento acima de 1 MiB; o conteúdo fica abaixo disso, com folga para o resto.
+// O Firestore recusa documento acima de 1 MiB; o conteúdo comprimido (antes do base64) fica abaixo
+// disso, com folga para o resto.
 export const LIMITE_BYTES = 1_000_000;
 
 // A sessão vale se faltar mais que isto para vencer: dá tempo de o pedido chegar.
@@ -105,42 +110,61 @@ export const corpoDeEntrada = (email: string, senha: string): string =>
 export const corpoDeRenovacao = (refreshToken: string): string =>
   `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`;
 
-// `integerValue` do Firestore é texto no JSON. Sem máscara, o documento inteiro é trocado.
-export const corpoDeGravacao = (conteudo: string, agora: number): string =>
+// O conteúdo vai em gzip (feito pelo serviço) e em base64. `integerValue` do Firestore é texto no
+// JSON. Sem máscara, o documento inteiro é trocado.
+export const corpoDeGravacao = (gzipEmBase64: string, agora: number): string =>
   JSON.stringify({
     fields: {
-      conteudo: { stringValue: conteudo },
+      conteudo: { bytesValue: gzipEmBase64 },
+      codificacao: { stringValue: 'gzip' },
       gravadoEm: { integerValue: String(agora) },
       origem: { stringValue: 'site' },
     },
   });
 
-// ------------------------------------------------------------------------ tamanho
+// ------------------------------------------------------------------------ base64
 
-const ehSurrogadoAlto = (c: number): boolean => c >= 0xd800 && c <= 0xdbff;
-const ehSurrogadoBaixo = (c: number): boolean => c >= 0xdc00 && c <= 0xdfff;
+const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const BASE64_VALIDO = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-// Bytes do texto em UTF-8 (sem TextEncoder: o núcleo não tem as definições do navegador). Um par
-// de surrogados vale 4 bytes; surrogado solto vale 3 (o U+FFFD que o codificador poria no lugar).
-export function tamanhoUtf8(texto: string): number {
-  let bytes = 0;
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto.charCodeAt(i);
-    if (c < 0x80) {
-      bytes += 1;
-    } else if (c < 0x800) {
-      bytes += 2;
-    } else if (ehSurrogadoAlto(c) && ehSurrogadoBaixo(texto.charCodeAt(i + 1))) {
-      bytes += 4;
-      i++;
-    } else {
-      bytes += 3;
-    }
+const letraDe = (bloco: number, deslocamento: number): string => ALFABETO.charAt((bloco >> deslocamento) & 63);
+
+// Base64 padrão (com `+`, `/` e `=`), de três em três bytes: serve para entrada grande.
+export function bytesParaBase64(bytes: Uint8Array): string {
+  let saida = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const grupo = bytes.subarray(i, i + 3);
+    const bloco = grupo.reduce((total, byte) => total * 256 + byte, 0) * 256 ** (3 - grupo.length);
+    saida += letraDe(bloco, 18) + letraDe(bloco, 12);
+    saida += grupo.length > 1 ? letraDe(bloco, 6) : '=';
+    saida += grupo.length > 2 ? letraDe(bloco, 0) : '=';
   }
-  return bytes;
+  return saida;
 }
 
-export const cabeNoLimite = (conteudo: string): boolean => tamanhoUtf8(conteudo) <= LIMITE_BYTES;
+// Os bytes de um base64 padrão, ou null se o texto não for base64 válido.
+export function base64ParaBytes(texto: string): Uint8Array | null {
+  if (!BASE64_VALIDO.test(texto)) return null;
+  const saida: number[] = [];
+  let acumulado = 0;
+  let bits = 0;
+  for (const letra of texto) {
+    const valor = ALFABETO.indexOf(letra);
+    if (valor < 0) break; // o `=` do fim
+    acumulado = (acumulado << 6) | valor;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      saida.push((acumulado >> bits) & 255);
+    }
+  }
+  return Uint8Array.from(saida);
+}
+
+// ------------------------------------------------------------------------ tamanho
+
+// O limite vale para o conteúdo comprimido, em bytes (antes do base64).
+export const cabeNoLimite = (bytesComprimidos: number): boolean => bytesComprimidos <= LIMITE_BYTES;
 
 // ------------------------------------------------------------------------- sessão
 
@@ -228,10 +252,17 @@ export function mensagemDeStatus(status: number): string | null {
 
 export const mensagemEstragado = (nome: string): string => `O arquivo ${nome} no Firebase está ilegível.`;
 
+// Documento sem `conteudo` em bytes, com `codificacao` que não seja gzip ou com base64 inválido é
+// arquivo estragado. Se o gzip abre ou não, quem sabe é o serviço.
 export function lerDocumento(status: number, corpo: unknown): Leitura {
   if (status === 404) return { tipo: 'ausente' };
   const falha = mensagemDeStatus(status);
   if (falha !== null) return { tipo: 'erro', mensagem: falha };
-  const texto = campo(campo(campo(corpo, 'fields'), 'conteudo'), 'stringValue');
-  return typeof texto === 'string' ? { tipo: 'texto', texto } : { tipo: 'estragado' };
+  const campos = campo(corpo, 'fields');
+  const base64 = campo(campo(campos, 'conteudo'), 'bytesValue');
+  if (campo(campo(campos, 'codificacao'), 'stringValue') !== 'gzip' || typeof base64 !== 'string') {
+    return { tipo: 'estragado' };
+  }
+  const bytes = base64ParaBytes(base64);
+  return bytes === null ? { tipo: 'estragado' } : { tipo: 'bytes', bytes };
 }

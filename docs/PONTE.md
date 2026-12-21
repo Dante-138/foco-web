@@ -120,16 +120,24 @@ assinatura; o Firebase roda só com `fetch`. A última versão do site com o Dri
 - Um documento por arquivo, em `usuarios/<uid>/arquivos/<nome>`:
   - `foco-sync`: dados do app (o app lê e grava só este).
   - `foco-web`: dados só do site (o app nunca lê).
-- Cada documento tem o campo `conteudo` (texto) com o mesmo formato de antes:
-  `{ "formato": "foco-sync", "versao": 1, "pedacos": { <caminho>: <texto JSON> }, "carimbos": { <caminho>: ms } }`.
-  O site também grava `gravadoEm` (ms, como texto) e `origem` (`site`).
-- Limite: o Firestore recusa documento acima de 1 MiB. Se `conteudo` passar de 1 000 000 bytes em
-  UTF-8, nada é enviado e a tela diz "Dados grandes demais para sincronizar (limite de 1 MB).".
+- O texto do arquivo (`paraArquivo`) vai comprimido: UTF-8, depois gzip (`CompressionStream`, da
+  plataforma, no serviço), depois base64 padrão. O documento tem `conteudo` (`bytesValue`),
+  `codificacao` (`gzip`), `gravadoEm` (ms, como texto) e `origem` (`site`). O texto de
+  `paraArquivo` com os dados reais do dono passa de 2,7 MB, três vezes o limite do documento; em
+  gzip fica entre 156 KB e 261 KB. Ler faz o caminho inverso (`DecompressionStream` e UTF-8
+  estrito). A parte pura (base64 de e para bytes, corpo do pedido, leitura da resposta) está no
+  núcleo.
+- Limite: o Firestore recusa documento acima de 1 MiB. Se os bytes do gzip (antes do base64)
+  passarem de 1 000 000, nada é enviado e a tela diz "Dados grandes demais para sincronizar
+  (limite de 1 MB).". Sem `CompressionStream` no navegador, a tela diz "Este navegador não
+  consegue comprimir os dados para sincronizar.".
+- Documento sem `conteudo` em `bytesValue`, com `codificacao` diferente de `gzip`, com base64
+  inválido ou com gzip que não abre é arquivo estragado: a rodada não junta nem grava por cima.
 - Pedaços, carimbos, lápides e junção são os do `nucleo/mesclar.js` do app (branch
   `feat/sync-merge`), portados em `src/nucleo/sincronia.ts`, com os mesmos caminhos para os
   dados do app. O site acrescenta o tipo `["entrada", dicionário, chave]` só para o diário e as
   revisões, que ficam em `foco-web` (o app nunca lê).
-- Documento de versão mais nova, ou sem texto em `conteudo`: o lado mais velho não junta nem
+- Documento de versão mais nova (o `formato` lido do texto): o lado mais velho não junta nem
   grava por cima.
 - Sem pré-condição de gravação: quem grava por último fica no documento, e a rodada seguinte de
   cada ponta junta de novo.
