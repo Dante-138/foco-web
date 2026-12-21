@@ -9,10 +9,10 @@
   margin: 0;
   padding: 8px 0 8px 24px;
   border-left: 4px solid var(--acento);
-  font: 700 clamp(28px, 4.2vw, 46px) / 1.15 var(--fonte-titulo);
+  font: 600 clamp(28px, 4.2vw, 44px) / 1.15 var(--fonte-titulo);
   letter-spacing: -0.02em;
   color: var(--texto);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .visao-direcao {
@@ -22,7 +22,7 @@
   line-height: 1.6;
   color: var(--texto-2);
   white-space: pre-line;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .visao-grade {
@@ -53,7 +53,7 @@
 }
 
 .visao-itens li {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .visao-vazio-acoes {
@@ -74,7 +74,7 @@
 }
 
 .visao-edita-topo .entrada {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .visao-edita-item {
@@ -95,5 +95,5 @@
 }
 
 .visao-simbolo {
-  font: 700 18px/1 var(--fonte);
+  font: 600 18px/1 var(--fonte);
 }
