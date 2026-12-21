@@ -332,7 +332,7 @@ test('Sair no meio da rodada: a renovação tardia é descartada, nada é guarda
   await expect.poll(() => pedidos.filter((p) => p.url.includes('securetoken')).length).toBe(1);
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
   await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
-  const resposta = page.waitForResponse(/securetoken\.googleapis\.com/);
+  const resposta = page.waitForResponse(/^https:\/\/securetoken\.googleapis\.com\//);
   soltar();
   await resposta;
   // Dá tempo de a rodada terminar (ela não faz mais nenhum pedido).
