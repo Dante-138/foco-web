@@ -23,12 +23,11 @@
 .diario-nav .entrada {
   width: auto;
   flex: 1 1 150px;
-  color-scheme: dark;
 }
 
 .diario-dia {
   margin: 16px 0 8px;
-  font: 650 20px/1.2 var(--fonte-titulo);
+  font: 600 20px/1.25 var(--fonte-titulo);
 }
 
 .diario-resumo {
@@ -44,24 +43,26 @@
 }
 
 .humor-opcao {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--raio-p);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   border: 1px solid var(--linha-forte);
-  background: var(--sup-2);
+  background: transparent;
   color: var(--texto-2);
-  font: 700 16px var(--fonte);
+  font: 600 16px var(--fonte);
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .humor-opcao:hover {
-  background: var(--sup-3);
+  background: var(--sup-2);
   color: var(--texto);
 }
 
-.humor-opcao.ativo {
+.humor-opcao.ativo,
+.humor-opcao.ativo:hover {
   background: var(--azul);
-  border-color: var(--acento);
+  border-color: transparent;
   color: var(--sobre-acento);
 }
 
@@ -82,7 +83,7 @@
   display: grid;
   gap: 4px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px;
   text-align: left;
   border: 1px solid var(--linha);
   border-radius: var(--raio-p);
@@ -106,9 +107,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 4px 8px;
 }
 
 .diario-previa {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }

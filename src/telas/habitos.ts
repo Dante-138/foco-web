@@ -268,7 +268,15 @@ function subtitulo(amb: Ambiente, app: EstadoApp): string {
   return devidos === 0 ? longo : `${longo} · ${feitos} de ${devidos} feitos hoje`;
 }
 
+// A grade abre mostrando hoje, que é a coluna da direita: rolada até o fim. Nos redesenhos
+// seguintes mantém a posição em que a pessoa deixou (`antes`).
+function rolarGrade(raiz: HTMLElement, antes: number | null): void {
+  const rolagem = raiz.querySelector<HTMLElement>('.hab-rolagem');
+  if (rolagem) rolagem.scrollLeft = antes ?? rolagem.scrollWidth;
+}
+
 export const montar: MontarTela = (raiz, ctx) => {
+  let aoFim = true;
   const largas = window.matchMedia('(min-width: 1101px)');
   const amb: Ambiente = {
     ctx,
@@ -296,10 +304,15 @@ export const montar: MontarTela = (raiz, ctx) => {
       abrirHabito(amb, null);
     };
     acoes.push(botao('Novo hábito', novo, { variante: 'primario', icone: 'mais' }));
+    const rolagem = raiz.querySelector<HTMLElement>('.hab-rolagem');
+    const antes = aoFim || !rolagem ? null : rolagem.scrollLeft;
+    aoFim = false;
     trocar(raiz, cabecalhoTela('Hábitos', subtitulo(amb, app), ...acoes), grade(amb, app));
+    rolarGrade(raiz, antes);
   }
   const aoMudarLargura = (): void => {
     amb.quantosDias = largas.matches ? DIAS_NA_TELA_LARGA : DIAS_NA_TELA;
+    aoFim = true;
     desenhar();
   };
   largas.addEventListener('change', aoMudarLargura);

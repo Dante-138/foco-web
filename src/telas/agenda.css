@@ -1,4 +1,5 @@
-/* Tela Agenda: só tokens do tema (estilo.css). */
+/* Tela Agenda, no estilo do Google Agenda: só tokens do tema (estilo.css). Cada evento tem a cor
+   dele em --c; o fundo do evento é essa cor misturada à superfície, e o texto fica no --texto. */
 
 .cor-padrao {
   --c: var(--acento);
@@ -51,9 +52,13 @@
 .ag-periodo {
   flex: 1;
   min-width: 180px;
-  font-size: 20px;
-  font-weight: 650;
-  text-transform: capitalize;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* O nome do mês vem em minúsculas ("dezembro de 2026"): só a primeira letra sobe. */
+.ag-periodo::first-letter {
+  text-transform: uppercase;
 }
 
 /* ---- itens (mês e semana) ---- */
@@ -61,22 +66,27 @@
 .ag-item {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  min-height: 24px;
-  padding: 2px 6px;
+  min-height: 28px;
+  padding: 4px 8px;
   border: 0;
-  border-left: 3px solid var(--c, var(--acento));
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--c, var(--acento)) 16%, transparent);
+  border-left: 4px solid var(--c, var(--acento));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c, var(--acento)) 24%, var(--sup-1));
   color: var(--texto);
   font: 500 12px/1.3 var(--fonte);
   text-align: left;
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .ag-item:hover {
-  background: color-mix(in srgb, var(--c, var(--acento)) 28%, transparent);
+  background: color-mix(in srgb, var(--c, var(--acento)) 32%, var(--sup-1));
+}
+
+.ag-item:hover .ag-hora {
+  color: var(--texto);
 }
 
 .ag-tarefa,
@@ -115,23 +125,25 @@
 }
 
 .ag-cabeca {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--linha);
+  padding: 12px 8px 8px;
+  text-align: center;
   color: var(--texto-3);
   font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .ag-celula {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-height: 112px;
-  padding: 6px;
+  padding: 4px;
   border-top: 1px solid var(--linha);
   border-left: 1px solid var(--linha);
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .ag-celula:nth-child(7n + 8) {
@@ -147,35 +159,48 @@
   color: var(--texto-3);
 }
 
+.ag-celula.fora:hover {
+  background: var(--sup-2);
+}
+
 .ag-celula.fora .ag-item {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 .ag-num {
-  align-self: flex-start;
+  align-self: center;
   display: grid;
   place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: inherit;
-  font: 600 13px var(--fonte);
+  font: 500 13px var(--fonte);
   cursor: pointer;
 }
 
+/* Hoje: círculo cheio na cor primária. */
 .ag-celula.hoje .ag-num {
-  background: var(--acento);
-  color: var(--fundo);
+  background: var(--primario);
+  color: var(--sobre-primario);
+  font-weight: 600;
+}
+
+/* Dias de outro mês: mais apagados, mas ainda legíveis (contraste AA). */
+.ag-celula.fora .ag-num {
+  background: transparent;
+  color: var(--texto-3);
 }
 
 .ag-mais {
   align-self: flex-start;
-  padding: 0 6px;
+  min-height: 24px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   background: transparent;
   color: var(--acento);
   font: 600 12px var(--fonte);
@@ -197,13 +222,14 @@
 .ag-coluna {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-height: 260px;
-  padding: 10px 8px;
+  padding: 12px 8px;
   border: 1px solid var(--linha);
   border-radius: var(--raio);
   background: var(--sup-1);
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .ag-coluna:hover {
@@ -217,8 +243,8 @@
 .ag-coluna-topo {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 0 2px 6px;
+  gap: 8px;
+  padding: 0 4px 8px;
   border-bottom: 1px solid var(--linha);
 }
 
@@ -230,7 +256,7 @@
 }
 
 .ag-coluna-num {
-  font: 700 20px var(--fonte-titulo);
+  font: 600 20px var(--fonte-titulo);
 }
 
 .ag-coluna.hoje .ag-coluna-num {
@@ -249,7 +275,7 @@
 
 .ag-coluna .ag-titulo {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ag-livre {
@@ -271,32 +297,37 @@
   align-items: center;
   gap: 16px;
   min-height: 56px;
-  padding: 10px 14px;
-  border: 1px solid var(--linha);
+  padding: 8px 16px;
+  border: 0;
   border-left: 4px solid var(--c, var(--acento));
   border-radius: var(--raio);
-  background: var(--sup-1);
+  background: color-mix(in srgb, var(--c, var(--acento)) 24%, var(--sup-1));
   color: var(--texto);
   font: 15px/1.4 var(--fonte);
   text-align: left;
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .ag-linha:hover {
-  background: var(--sup-2);
+  background: color-mix(in srgb, var(--c, var(--acento)) 32%, var(--sup-1));
 }
 
 .ag-linha-hora {
   flex: none;
-  min-width: 110px;
+  min-width: 112px;
   color: var(--texto-2);
   font-variant-numeric: tabular-nums;
+}
+
+.ag-linha:hover .ag-linha-hora {
+  color: var(--texto);
 }
 
 .ag-linha-texto {
   flex: 1;
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 
 .ag-linha .ag-titulo {
@@ -309,8 +340,9 @@
 .ag-check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
+  min-height: 40px;
+  margin-bottom: 16px;
   cursor: pointer;
 }
 
@@ -328,22 +360,28 @@
 .ag-cores {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px 8px;
 }
 
+/* Amostra de cor: 40 px de toque, bolinha de 32 px dentro (o fundo só pinta o miolo). */
 .ag-cor {
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
   border: 2px solid transparent;
   border-radius: 50%;
   background: var(--c, var(--acento));
+  background-clip: content-box;
   cursor: pointer;
+  transition: border-color var(--tempo);
+}
+
+.ag-cor:hover {
+  border-color: var(--linha-forte);
 }
 
 .ag-cor[aria-checked='true'] {
   border-color: var(--texto);
-  box-shadow: 0 0 0 2px var(--sup-2) inset;
 }
 
 .ag-erro {
@@ -367,8 +405,7 @@
   }
 
   .ag-celula {
-    min-height: 76px;
-    padding: 4px;
+    min-height: 80px;
   }
 
   .ag-mes .ag-hora {
@@ -376,8 +413,56 @@
   }
 }
 
-/* Dias de outro mês: mais apagados, mas ainda legíveis (contraste AA). */
-.ag-celula.fora .ag-num {
-  background: transparent;
-  color: var(--texto-3);
+/* Tela estreita (até 720 px): a célula mostra o número do dia e até três marcas coloridas, sem
+   texto. O nome do evento continua no title do botão, que é o nome acessível. */
+@media (max-width: 720px) {
+  .ag-celula {
+    display: grid;
+    grid-template-columns: repeat(3, 10px);
+    justify-content: center;
+    align-content: start;
+    justify-items: center;
+    gap: 4px;
+    min-height: 72px;
+    padding: 4px 0;
+  }
+
+  .ag-celula .ag-num,
+  .ag-celula .ag-mais {
+    grid-column: 1 / -1;
+  }
+
+  .ag-celula .ag-mais {
+    align-self: center;
+    min-height: 16px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  .ag-mes .ag-item {
+    position: relative;
+    width: 10px;
+    min-height: 10px;
+    height: 10px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--c, var(--acento));
+  }
+
+  .ag-mes .ag-item:hover {
+    background: var(--c, var(--acento));
+    transform: scale(1.3);
+  }
+
+  .ag-mes .ag-item > * {
+    display: none;
+  }
+
+  /* Área de toque maior que a bolinha. */
+  .ag-mes .ag-item::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
 }

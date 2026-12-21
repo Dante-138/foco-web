@@ -1,4 +1,5 @@
-/* Tela Tarefas: só tokens do tema (estilo.css). */
+/* Tela Tarefas, no estilo do Google Tasks: listas à esquerda e tarefas à direita no desktop; no
+   celular as listas viram uma faixa de chips que rola, acima das tarefas. Só tokens do tema. */
 
 .tarefas-ferramentas {
   display: flex;
@@ -8,10 +9,11 @@
 
 .tarefas-ferramentas .entrada {
   width: 220px;
+  border-radius: 999px;
 }
 
 .tarefas-ferramentas select.entrada {
-  width: 170px;
+  width: 176px;
 }
 
 .tarefas-grade {
@@ -26,26 +28,23 @@
   top: 16px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px;
-  background: var(--sup-1);
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
+  gap: 4px;
 }
 
 .lista-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 0 10px;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 0;
-  border-radius: var(--raio-p);
+  border-radius: 999px;
   background: transparent;
   color: var(--texto-2);
   font: 500 14px var(--fonte);
   text-align: left;
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .lista-item:hover {
@@ -53,9 +52,15 @@
   color: var(--texto);
 }
 
-.lista-item.ativa {
+.lista-item:active {
+  background: var(--sup-3);
+}
+
+.lista-item.ativa,
+.lista-item.ativa:hover {
   background: var(--azul);
   color: var(--sobre-acento);
+  font-weight: 600;
 }
 
 .lista-item .icone {
@@ -74,12 +79,11 @@
 .lista-contagem {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
 }
 
 .listas-separador {
   height: 1px;
-  margin: 6px 0;
+  margin: 8px 16px;
   background: var(--linha);
 }
 
@@ -92,40 +96,36 @@
   border-top: 1px solid var(--linha);
 }
 
-.listas-acoes .botao {
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 13px;
-}
-
-.listas-acoes .botao:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .tarefas-principal {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
+/* "Adicionar uma tarefa": barra em pílula que ganha o anel de foco inteira. */
 .tarefas-adicionar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px 8px 14px;
+  gap: 8px;
+  padding: 4px 8px 4px 16px;
   background: var(--sup-1);
   border: 1px solid var(--linha-forte);
-  border-radius: var(--raio);
+  border-radius: 28px;
+  transition: border-color var(--tempo);
+}
+
+.tarefas-adicionar:hover {
+  border-color: var(--texto-3);
 }
 
 .tarefas-adicionar:focus-within {
   border-color: var(--acento);
+  box-shadow: 0 0 0 1px var(--acento);
 }
 
 .tarefas-adicionar > .icone {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: none;
   color: var(--acento);
 }
@@ -140,7 +140,7 @@
 }
 
 .tarefas-adicionar .tarefas-data-rapida {
-  width: 160px;
+  width: 168px;
   flex: none;
   color: var(--texto-2);
 }
@@ -148,22 +148,24 @@
 .tarefas-lista-titulo {
   margin-bottom: 8px;
   font-size: 20px;
+  font-weight: 600;
 }
 
 .tarefas-corpo {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
+/* Rótulo pequeno de cada grupo ("Atrasadas", "Hoje"...). */
 .tarefas-grupo-titulo {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
   color: var(--texto-2);
-  font: 600 13px var(--fonte);
-  letter-spacing: 0.04em;
+  font: 600 12px var(--fonte);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -176,12 +178,24 @@
   color: var(--perigo);
 }
 
+.tarefa {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  padding: 8px 0;
+}
+
+.tarefa .marcador,
+.tarefa .tarefa-estrela {
+  margin-top: -6px;
+}
+
 .tarefa-corpo {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+  min-height: 40px;
   padding: 4px 0;
   border: 0;
   background: transparent;
@@ -192,7 +206,7 @@
 }
 
 .tarefa-titulo {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .tarefa.feita .tarefa-titulo {
@@ -204,30 +218,52 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
+}
+
+/* Prazo como chip discreto: só o contorno; hoje e atrasada ganham cor. */
+.tarefa-meta .chip {
+  height: 24px;
+  border: 1px solid var(--linha-forte);
+  background: transparent;
+}
+
+.tarefa-meta .chip-acento {
+  border-color: transparent;
+  background: var(--azul);
+}
+
+.tarefa-meta .chip-perigo {
+  border-color: transparent;
+  background: var(--perigo-fundo);
 }
 
 .tarefa-estrela {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   flex: none;
   border: 0;
-  border-radius: var(--raio-p);
+  border-radius: 50%;
   background: transparent;
   color: var(--texto-3);
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .tarefa-estrela:hover {
-  background: var(--sup-2);
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
   color: var(--texto);
 }
 
+.tarefa-estrela:active {
+  background: color-mix(in srgb, var(--texto) 12%, transparent);
+}
+
 .tarefa-estrela .icone {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 .tarefa-estrela.ativa {
@@ -239,8 +275,10 @@
 }
 
 .tarefas-concluidas-botao {
-  padding: 6px 0;
+  min-height: 40px;
+  padding: 0 4px;
   border: 0;
+  border-radius: var(--raio-chip);
   background: transparent;
   color: var(--texto-2);
   font: 600 13px var(--fonte);
@@ -264,11 +302,7 @@
 }
 
 .tarefas-subtarefas .linha {
-  min-height: 40px;
-}
-
-.tarefas-subtarefas .entrada {
-  min-height: 34px;
+  min-height: 48px;
 }
 
 .tarefas-subtarefas .linha.feita .entrada {
@@ -295,14 +329,52 @@
 @media (width <= 820px) {
   .tarefas-grade {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
+  /* As listas viram uma faixa horizontal de chips, acima das tarefas. */
   .tarefas-listas {
     position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 4px;
+    overflow-x: auto;
+  }
+
+  .lista-item {
+    flex: none;
+    gap: 8px;
+    border: 1px solid var(--linha-forte);
+  }
+
+  .lista-item.ativa {
+    border-color: transparent;
+  }
+
+  .lista-nome {
+    flex: none;
+    max-width: 160px;
+  }
+
+  .listas-separador {
+    flex: none;
+    width: 1px;
+    height: 24px;
+    margin: 0 4px;
+  }
+
+  .listas-acoes {
+    flex: none;
+    flex-wrap: nowrap;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
   }
 
   .tarefas-adicionar {
     flex-wrap: wrap;
+    border-radius: var(--raio);
   }
 
   .tarefas-adicionar .entrada {

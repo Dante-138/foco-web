@@ -14,14 +14,16 @@
 .hoje-link {
   color: var(--acento);
   font-size: 13px;
+  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .hoje-link:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
+/* Números do dia: cartões leves, sem preenchimento, que ganham a superfície ao passar o mouse. */
 .hoje-faixa {
   display: grid;
   gap: 12px;
@@ -31,13 +33,23 @@
 
 .hoje-numero {
   display: grid;
-  gap: 6px;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  background: transparent;
   color: inherit;
   text-decoration: none;
+  transition:
+    background var(--tempo),
+    border-color var(--tempo);
 }
 
 .hoje-numero:hover {
   border-color: var(--linha-forte);
+  background: var(--sup-1);
+}
+
+.hoje-numero:active {
   background: var(--sup-2);
 }
 
@@ -57,13 +69,13 @@
 .hoje-coluna > .cartao > .hoje-link,
 .caixa-ver-todas {
   display: inline-block;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .hoje-topo-cartao {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 8px;
 }
 
@@ -73,21 +85,24 @@
 
 .hoje-agora {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 8px;
   margin: 12px 0 4px;
 }
 
 .hoje-adicionar {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
+/* O hábito é um botão inteiro (40 px de altura no mínimo). Com o chip "Sequência em risco" ao
+   lado, o chip desce para a linha de baixo antes de o nome ser espremido. */
 .hoje-habito {
   display: flex;
-  flex: 1;
+  flex: 1 1 200px;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
+  gap: 12px;
+  min-height: 40px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -98,29 +113,39 @@
   cursor: pointer;
 }
 
+.hoje-habito .linha-texto {
+  flex: 1 1 96px;
+}
+
 .hoje-marca {
-  min-width: 52px;
+  min-width: 56px;
   padding: 4px 8px;
   border: 1px solid var(--linha-forte);
-  border-radius: var(--raio-p);
+  border-radius: var(--raio-chip);
   color: var(--texto-2);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
+  transition: background var(--tempo);
 }
 
-.hoje-marca.feito {
+.hoje-habito:hover .hoje-marca {
+  background: var(--sup-2);
+}
+
+.hoje-marca.feito,
+.hoje-habito:hover .hoje-marca.feito {
   border-color: var(--ok);
   background: var(--ok-fundo);
   color: var(--ok);
 }
 
 .hoje-hora {
-  min-width: 44px;
+  min-width: 48px;
 }
 
 .hoje-alarme {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
 }
 
 .hoje-meta {
@@ -134,14 +159,14 @@
 
 .hoje-fechamento {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .hoje-rodape {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 
 /* Barra de captura do painel: anotar sem sair do lugar. */
@@ -149,27 +174,38 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 18px;
-  padding: 10px;
+  margin: 0 0 16px;
+  padding: 8px;
+  border: 1px solid var(--linha);
   border-radius: var(--raio);
   background: var(--sup-1);
 }
 
 .captura-campo {
   flex: 1 1 320px;
-  min-height: 44px;
   font-size: 16px;
 }
 
 .captura-acoes {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.caixa-linha .botao {
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 13px;
+/* Ideias e problemas: o texto ocupa a linha inteira e as ações ficam embaixo, para o texto
+   nunca ser espremido (uma palavra por linha) pelos botões. */
+.caixa-linha {
+  gap: 0 8px;
+  padding: 8px 0;
+}
+
+.caixa-linha .linha-texto {
+  flex: 1 1 100%;
+  padding: 4px 0;
+}
+
+.caixa-linha .botao:first-of-type {
+  margin-left: -12px;
 }
 
 @media (max-width: 860px) {

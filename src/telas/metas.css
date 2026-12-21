@@ -10,7 +10,7 @@
 
 .metas-coluna {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 .metas-coluna .cartao-titulo {
@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 38px;
+  min-height: 40px;
 }
 
 .metas-periodo {
@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
   padding: 4px;
   border-radius: var(--raio-p);
   background: var(--sup-2);
@@ -38,13 +38,13 @@
 }
 
 .metas-periodo .botao-icone {
-  font: 700 20px/1 var(--fonte);
+  font: 600 20px/1 var(--fonte);
 }
 
 .metas-media {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
@@ -58,17 +58,17 @@
 }
 
 .metas-lista .vazio {
-  padding: 18px 12px;
+  padding: 16px 12px;
   font-size: 14px;
 }
 
 .meta {
   align-items: flex-start;
-  padding: 10px 4px;
+  padding: 12px 4px;
 }
 
 .meta .marcador {
-  margin-top: 2px;
+  margin-top: -5px;
 }
 
 .meta-corpo {
@@ -78,18 +78,18 @@
 }
 
 .meta-notas {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .meta-progresso {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .meta-controle {
   flex: 1;
-  accent-color: var(--acento);
+  accent-color: var(--primario);
   cursor: pointer;
 }
 

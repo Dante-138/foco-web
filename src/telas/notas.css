@@ -1,53 +1,57 @@
-/* Tela Notas. Só tokens do tema (estilo.css). Cada cor tinge o fundo do cartão:
-   color-mix entre a cor da nota e a superfície (padrão = a própria superfície). */
+/* Tela Notas, no estilo do Google Keep. Só tokens do tema (estilo.css). Cada nota tem a cor do
+   Keep em --nota-cor (os valores dos dois temas estão em estilo.css) e, dentro do cartão e do
+   editor, o texto usa os tokens --nota-texto e --nota-texto-2, escolhidos para passar de 4,5:1
+   sobre qualquer cor de nota. */
 
 .cor-padrao {
   --nota-cor: var(--sup-1);
 }
 
 .cor-vermelho {
-  --nota-cor: var(--cor-vermelho);
+  --nota-cor: var(--nota-vermelho);
 }
 
 .cor-laranja {
-  --nota-cor: var(--cor-laranja);
+  --nota-cor: var(--nota-laranja);
 }
 
 .cor-amarelo {
-  --nota-cor: var(--cor-amarelo);
+  --nota-cor: var(--nota-amarelo);
 }
 
 .cor-verde {
-  --nota-cor: var(--cor-verde);
+  --nota-cor: var(--nota-verde);
 }
 
 .cor-ciano {
-  --nota-cor: var(--cor-ciano);
+  --nota-cor: var(--nota-ciano);
 }
 
 .cor-azul {
-  --nota-cor: var(--cor-azul);
+  --nota-cor: var(--nota-azul);
 }
 
 .cor-roxo {
-  --nota-cor: var(--cor-roxo);
+  --nota-cor: var(--nota-roxo);
 }
 
 .cor-rosa {
-  --nota-cor: var(--cor-rosa);
+  --nota-cor: var(--nota-rosa);
 }
 
 .nota-busca {
   width: min(280px, 100%);
+  border-radius: 999px;
 }
 
 /* ------------------------------------------------------------ compositor */
 
+/* "Criar uma nota...": a barra do Keep, centralizada, com sombra. */
 .nota-compositor {
   max-width: 640px;
-  margin: 0 auto 20px;
-  border: 1px solid var(--linha-forte);
-  border-radius: var(--raio);
+  margin: 0 auto 24px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-p);
   background: var(--sup-1);
   box-shadow: var(--sombra);
 }
@@ -65,9 +69,10 @@
 
 .nota-compositor-entrada {
   flex: 1;
-  min-height: 52px;
-  padding: 0 18px;
+  min-height: 56px;
+  padding: 0 16px;
   border: 0;
+  border-radius: var(--raio-p);
   background: transparent;
   color: var(--texto-2);
   font: 500 15px var(--fonte);
@@ -82,12 +87,20 @@
 
 /* ---------------------------------------------------------------- editor */
 
+.nota-editor,
+.nota-cartao {
+  --texto: var(--nota-texto);
+  --texto-2: var(--nota-texto-2);
+  --texto-3: var(--nota-texto-2);
+}
+
 .nota-editor {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--raio);
-  background: color-mix(in srgb, var(--nota-cor) 16%, var(--sup-1));
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--raio-p);
+  background: var(--nota-cor);
+  color: var(--texto);
 }
 
 .nota-editor .entrada {
@@ -95,12 +108,16 @@
   background: transparent;
 }
 
+.nota-editor .entrada:hover {
+  background: color-mix(in srgb, var(--texto) 6%, transparent);
+}
+
 .nota-editor .entrada:focus {
-  border-color: var(--linha-forte);
+  border-color: var(--texto-2);
 }
 
 .nota-titulo-campo {
-  font: 650 17px var(--fonte-titulo);
+  font: 600 17px var(--fonte-titulo);
 }
 
 .nota-texto {
@@ -111,7 +128,7 @@
 
 .nota-itens {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 
 .nota-editor-barra {
@@ -125,21 +142,29 @@
 .nota-paleta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0;
 }
 
+/* Amostra de cor: 40 px de toque, bolinha de 24 px com contorno fino desenhada por gradiente. */
 .nota-amostra {
-  width: 24px;
-  height: 24px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 2px solid var(--linha-forte);
+  border: 2px solid transparent;
   border-radius: 50%;
-  background: var(--nota-cor);
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--nota-cor) 10.5px,
+    var(--texto-3) 11px,
+    var(--texto-3) 12px,
+    transparent 12.5px
+  );
   cursor: pointer;
+  transition: border-color var(--tempo);
 }
 
-.nota-amostra.cor-padrao {
-  background: var(--sup-3);
+.nota-amostra:hover {
+  border-color: var(--linha-forte);
 }
 
 .nota-amostra[aria-pressed='true'] {
@@ -150,33 +175,33 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .nota-etiqueta-campo {
-  width: 170px;
-  min-height: 30px;
-  padding: 2px 8px;
+  width: 176px;
+  min-height: 40px;
+  padding: 4px 12px;
   font-size: 13px;
 }
 
 .nota-etiqueta {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   height: 24px;
-  padding: 0 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--texto) 12%, transparent);
-  color: var(--texto-2);
+  padding: 0 8px;
+  border-radius: var(--raio-chip);
+  background: color-mix(in srgb, #000 16%, var(--nota-cor));
+  color: var(--nota-texto);
   font-size: 12px;
   font-weight: 600;
 }
 
 .nota-etiqueta .botao-icone {
-  width: 20px;
-  height: 20px;
-  margin-right: -6px;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
 }
 
 .nota-etiqueta .icone {
@@ -189,7 +214,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 /* ------------------------------------------------------- itens (editor e cartão) */
@@ -197,8 +222,8 @@
 .nota-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 34px;
+  gap: 12px;
+  min-height: 36px;
   list-style: none;
 }
 
@@ -208,7 +233,6 @@
 
 .nota-item.feito .nota-item-texto,
 .nota-item.feito .nota-item-rotulo {
-  color: var(--texto-3);
   text-decoration: line-through;
 }
 
@@ -233,22 +257,24 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--linha-forte);
-  border-radius: 999px;
-  background: var(--sup-1);
+  border-radius: var(--raio-chip);
+  background: transparent;
   color: var(--texto-2);
   font: 600 13px var(--fonte);
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .nota-filtro:hover {
-  background: var(--sup-3);
+  background: var(--sup-2);
 }
 
-.nota-filtro.ativo {
-  border-color: var(--azul-claro);
+.nota-filtro.ativo,
+.nota-filtro.ativo:hover {
+  border-color: transparent;
   background: var(--azul);
   color: var(--sobre-acento);
 }
@@ -265,45 +291,47 @@
 /* ------------------------------------------------------------------ mural */
 
 .nota-secao + .nota-secao {
-  margin-top: 28px;
+  margin-top: 32px;
 }
 
 .nota-secao-titulo {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   color: var(--texto-3);
   font: 600 12px var(--fonte);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
+/* Colunas que se ajustam à largura: uma no celular, de duas a quatro no desktop. */
 .nota-mural {
-  columns: 240px;
-  column-gap: 14px;
+  columns: 4 240px;
+  column-gap: 12px;
 }
 
 .nota-cartao {
   position: relative;
   display: block;
-  margin: 0 0 14px;
-  padding: 14px 16px;
+  margin: 0 0 12px;
+  padding: 16px;
   break-inside: avoid;
-  border: 1px solid color-mix(in srgb, var(--nota-cor) 38%, var(--linha));
-  border-radius: var(--raio);
-  background: color-mix(in srgb, var(--nota-cor) 16%, var(--sup-1));
+  border: 1px solid color-mix(in srgb, var(--nota-texto) 14%, transparent);
+  border-radius: var(--raio-p);
+  background: var(--nota-cor);
+  color: var(--texto);
   cursor: pointer;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  transition: box-shadow var(--tempo);
 }
 
 .nota-cartao:hover {
-  border-color: color-mix(in srgb, var(--nota-cor) 60%, var(--linha-forte));
   box-shadow: var(--sombra);
 }
 
 .nota-cartao-titulo {
-  padding-right: 28px;
-  margin-bottom: 6px;
+  padding-right: 32px;
+  margin-bottom: 8px;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .nota-cartao-texto {
@@ -318,7 +346,7 @@
 
 .nota-cartao-itens {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   margin: 0;
   padding: 0;
 }
@@ -329,7 +357,7 @@
 }
 
 .nota-cartao-itens .marcador {
-  margin-top: 4px;
+  margin-top: -7px;
 }
 
 .nota-cartao-itens .nota-item-rotulo {
@@ -339,18 +367,18 @@
 .nota-cartao-etiquetas {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .nota-fixar {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 4px;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -358,6 +386,9 @@
   color: var(--texto-3);
   opacity: 0;
   cursor: pointer;
+  transition:
+    opacity var(--tempo),
+    background var(--tempo);
 }
 
 .nota-cartao:hover .nota-fixar,
@@ -372,9 +403,16 @@
 }
 
 .nota-fixar.ativo {
-  color: var(--aviso);
+  color: var(--texto);
 }
 
 .nota-fixar.ativo .icone {
   fill: currentcolor;
+}
+
+/* Sem mouse não há "passar por cima": o botão de fixar fica sempre à mostra. */
+@media (hover: none) {
+  .nota-fixar {
+    opacity: 1;
+  }
 }

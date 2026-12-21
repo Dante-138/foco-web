@@ -1,13 +1,13 @@
 .ponte-resultado {
   min-height: 1.5em;
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   color: var(--acento);
   font-weight: 500;
 }
 
 .ponte-resumo {
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: var(--raio-p);
   background: var(--sup-2);
   color: var(--texto-2);

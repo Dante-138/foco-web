@@ -10,7 +10,7 @@
 .foco-timer {
   display: grid;
   justify-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 
 .foco-topo {
@@ -18,8 +18,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 36px;
+  gap: 8px;
+  min-height: 40px;
 }
 
 .foco-anel {
@@ -68,7 +68,7 @@
 }
 
 .foco-relogio {
-  font: 700 clamp(40px, 9vw, 56px) / 1 var(--fonte-titulo);
+  font: 600 clamp(40px, 9vw, 56px) / 1 var(--fonte-titulo);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
@@ -136,7 +136,7 @@
 
 .foco-nota {
   margin: 12px 0 0;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: var(--raio-p);
   background: var(--sup-2);
   color: var(--texto-2);
@@ -155,7 +155,7 @@
 
 .foco-alarme {
   min-height: 64px;
-  gap: 14px;
+  gap: 16px;
 }
 
 .foco-alarme.desligado .foco-hora,
@@ -164,8 +164,8 @@
 }
 
 .foco-hora {
-  min-width: 78px;
-  font: 700 28px/1 var(--fonte-titulo);
+  min-width: 80px;
+  font: 600 28px/1 var(--fonte-titulo);
   font-variant-numeric: tabular-nums;
 }
 
@@ -177,31 +177,37 @@
 }
 
 .foco-alarme-rotulo {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-weight: 600;
 }
 
 .foco-dias {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .foco-dia {
   min-width: 52px;
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--linha-forte);
   border-radius: 999px;
-  background: var(--sup-1);
+  background: transparent;
   color: var(--texto-2);
   font: 600 13px var(--fonte);
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
-.foco-dia[aria-pressed='true'] {
-  border-color: var(--azul-claro);
+.foco-dia:hover {
+  background: var(--sup-2);
+}
+
+.foco-dia[aria-pressed='true'],
+.foco-dia[aria-pressed='true']:hover {
+  border-color: transparent;
   background: var(--azul);
   color: var(--sobre-acento);
 }
@@ -213,7 +219,7 @@
 }
 
 .foco-modo {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .foco-coluna {

@@ -3,7 +3,7 @@
 
 .hab-rolagem {
   overflow-x: auto;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
   background: var(--sup-1);
   border: 1px solid var(--linha);
   border-radius: var(--raio);
@@ -11,6 +11,7 @@
 
 .hab-grade {
   --n: 7;
+  --margem: 16px;
 
   display: grid;
   min-width: max-content;
@@ -18,10 +19,10 @@
 
 .hab-linha {
   display: grid;
-  grid-template-columns: minmax(190px, 1fr) repeat(var(--n), 44px) 72px 72px;
+  grid-template-columns: minmax(160px, 1fr) repeat(var(--n), 44px) 72px 72px;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
+  gap: 4px;
+  padding: 8px var(--margem);
   border-top: 1px solid var(--linha);
 }
 
@@ -29,21 +30,31 @@
   border-top: 0;
 }
 
-.hab-linha.arquivado {
-  opacity: 0.6;
+/* A coluna do nome fica presa à esquerda na rolagem horizontal. A sombra sem desfoque cobre a
+   margem da linha, para as células não aparecerem por trás do nome. */
+.hab-linha > :first-child {
+  position: sticky;
+  left: var(--margem);
+  z-index: 1;
+  background: var(--sup-1);
+  box-shadow: calc(var(--margem) * -1) 0 0 var(--sup-1);
+}
+
+.hab-linha.arquivado > :not(:first-child),
+.hab-linha.arquivado .hab-nome-texto,
+.hab-linha.arquivado .hab-ponto {
+  opacity: 0.72;
 }
 
 .hab-titulos {
-  position: sticky;
-  top: 0;
-  padding-block: 10px 6px;
-  background: var(--sup-1);
+  padding-block: 12px 8px;
   color: var(--texto-3);
 }
 
 .hab-dia {
   display: grid;
   justify-items: center;
+  gap: 4px;
   line-height: 1.15;
   font-size: 12px;
 }
@@ -54,12 +65,18 @@
 }
 
 .hab-dia strong {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 12px;
   color: var(--texto-2);
   font-size: 14px;
 }
 
 .hab-dia.hoje strong {
-  color: var(--acento);
+  background: var(--primario);
+  color: var(--sobre-primario);
 }
 
 .hab-titulo-stat {
@@ -72,26 +89,31 @@
 .hab-nome {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 8px;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--raio-p);
-  background: transparent;
+  background: var(--sup-1);
   color: var(--texto);
   font: 600 15px var(--fonte);
   text-align: left;
   cursor: pointer;
+  transition: background var(--tempo);
 }
 
 .hab-nome:hover {
   background: var(--sup-2);
 }
 
+.hab-nome:active {
+  background: var(--sup-3);
+}
+
 .hab-ponto {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--cor, var(--acento));
 }
@@ -99,7 +121,7 @@
 .hab-nome-texto {
   display: grid;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .hab-nome-texto small {
@@ -112,32 +134,38 @@
 
 .hab-celula,
 .hab-celula-entrada {
-  width: 44px;
-  height: 36px;
+  justify-self: center;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: var(--raio-p);
+  border-radius: 50%;
   font: 600 12px var(--fonte);
   text-align: center;
 }
 
 .hab-celula {
-  border: 1px solid var(--linha-forte);
+  border: 2px solid transparent;
   background: var(--sup-2);
   color: var(--texto-2);
   cursor: pointer;
   transition:
-    background 0.12s,
-    border-color 0.12s;
+    background var(--tempo),
+    border-color var(--tempo);
 }
 
 .hab-celula:hover {
   border-color: var(--cor, var(--acento));
 }
 
-.hab-celula.feito {
+.hab-celula:active {
+  background: var(--sup-3);
+}
+
+.hab-celula.feito,
+.hab-celula.feito:active {
   border-color: var(--cor, var(--acento));
   background: var(--cor, var(--acento));
-  color: var(--fundo);
+  color: var(--sobre-cor);
 }
 
 .hab-celula.parcial {
@@ -147,15 +175,15 @@
 }
 
 .hab-celula.pulado {
+  border: 2px dashed var(--linha-forte);
   background: transparent;
   color: var(--texto-2);
   font-size: 18px;
 }
 
 .hab-celula.folga {
-  border-color: transparent;
-  background: var(--sup-1);
-  opacity: 0.45;
+  background: transparent;
+  opacity: 0.5;
 }
 
 .hab-celula.hoje {
@@ -163,8 +191,8 @@
 }
 
 .hab-celula-entrada {
-  border: 1px solid var(--acento);
-  background: var(--fundo);
+  border: 2px solid var(--acento);
+  background: var(--sup-2);
   color: var(--texto);
 }
 
@@ -181,12 +209,12 @@
 }
 
 .hab-stat strong {
-  font: 700 18px var(--fonte-titulo);
+  font: 600 18px var(--fonte-titulo);
 }
 
 .hab-stat small {
   color: var(--texto-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ----------------------------------------------------------------- folha */
@@ -205,49 +233,61 @@
 .hab-dias-semana {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
+/* Amostra de cor: 40 px de toque, bolinha de 32 px dentro (o fundo só pinta o miolo). */
 .hab-cor {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
   border: 2px solid transparent;
   border-radius: 50%;
   background: var(--cor);
+  background-clip: content-box;
   cursor: pointer;
+  transition: border-color var(--tempo);
+}
+
+.hab-cor:hover {
+  border-color: var(--linha-forte);
 }
 
 .hab-cor[aria-pressed='true'] {
   border-color: var(--texto);
-  box-shadow: 0 0 0 2px var(--sup-2) inset;
 }
 
 .hab-dia-semana {
-  min-width: 46px;
-  min-height: 34px;
+  min-width: 48px;
+  min-height: 40px;
   border: 1px solid var(--linha-forte);
-  border-radius: var(--raio-p);
-  background: var(--sup-1);
+  border-radius: 999px;
+  background: transparent;
   color: var(--texto-2);
   font: 600 13px var(--fonte);
   cursor: pointer;
+  transition: background var(--tempo);
+}
+
+.hab-dia-semana:hover {
+  background: var(--sup-2);
 }
 
 .hab-dia-semana[aria-pressed='true'] {
-  border-color: var(--azul-claro);
+  border-color: transparent;
   background: var(--azul);
   color: var(--sobre-acento);
 }
 
 .hab-acoes-habito {
   justify-content: space-between;
-  padding-bottom: 14px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--linha);
 }
 
 .hab-painel {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin-top: 16px;
 }
 
@@ -255,7 +295,7 @@
   margin-top: 8px;
   color: var(--texto-2);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .hab-resumo {
@@ -266,15 +306,14 @@
 
 .hab-resumo-item {
   display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--linha);
+  gap: 4px;
+  padding: 12px;
   border-radius: var(--raio-p);
-  background: var(--sup-1);
+  background: var(--sup-2);
 }
 
 .hab-resumo-item strong {
-  font: 700 18px var(--fonte-titulo);
+  font: 600 18px var(--fonte-titulo);
 }
 
 .hab-resumo-item small {
@@ -298,13 +337,17 @@
 }
 
 .hab-mapa-dia {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 1px solid var(--linha);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--sup-3);
   cursor: pointer;
+}
+
+.hab-mapa-dia:hover {
+  border-color: var(--cor, var(--acento));
 }
 
 .hab-mapa-dia.feito {
@@ -323,7 +366,7 @@
 
 .hab-mapa-dia.folga {
   border-color: transparent;
-  background: var(--sup-1);
+  background: var(--sup-2);
 }
 
 .hab-mapa-dia.futuro {
@@ -348,6 +391,7 @@
 
 .hab-nota-data {
   flex: none;
+  min-height: 40px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -357,9 +401,12 @@
 }
 
 @media (max-width: 560px) {
+  .hab-grade {
+    --margem: 12px;
+  }
+
   .hab-linha {
-    grid-template-columns: minmax(150px, 1fr) repeat(var(--n), 44px) 64px 64px;
-    padding-inline: 8px;
+    grid-template-columns: minmax(128px, 1fr) repeat(var(--n), 44px) 64px 64px;
   }
 
   .hab-duas-colunas {
